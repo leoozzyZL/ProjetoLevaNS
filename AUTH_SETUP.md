@@ -2,7 +2,14 @@
 
 O site usa Supabase Auth para cadastro por e-mail e senha, login, redefinição de senha e sessão. Nenhuma senha é salva no código ou no navegador como dado próprio do app.
 
-## Configuração
+## Pré-lançamento
+
+Configure somente `VITE_LAUNCH_SUPABASE_URL` e `VITE_LAUNCH_SUPABASE_PUBLISHABLE_KEY`
+para o banco público, além do responsável e contato descritos em [LANCAMENTO.md](LANCAMENTO.md).
+Sem essas credenciais a página permanece informativa. A compilação verifica a função
+`natal_launch_status` sem consultar usuários. Use `pnpm build` na Vercel.
+
+## Configuração da demonstração
 
 1. Crie um projeto Supabase e habilite o provedor **Email** em Authentication → Sign In / Providers.
 2. Em Authentication → URL Configuration, defina `https://levanos.vercel.app` como Site URL e permita os endereços de desenvolvimento e produção, incluindo `http://localhost:8443/**`, `http://localhost:5173/**` e `https://levanos.vercel.app/**`.

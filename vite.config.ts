@@ -6,6 +6,9 @@ import { fileURLToPath, URL } from "node:url";
 const port = Number(process.env.PORT || 8443);
 
 export default defineConfig(({ mode }) => ({
+  envPrefix: mode === "demo" ? ["VITE_SUPABASE_"] : [
+    "VITE_LAUNCH_SUPABASE_", "VITE_OPERATOR_NAME", "VITE_PRIVACY_EMAIL", "VITE_WAITLIST_ENABLED"
+  ],
   plugins: [react(), tailwindcss()],
   resolve: {
     alias: { "@": fileURLToPath(new URL("./src", import.meta.url)) },

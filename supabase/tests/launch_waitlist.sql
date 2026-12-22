@@ -5,6 +5,7 @@ insert into auth.users(id,email_confirmed_at) values
  ('00000000-0000-4000-8000-000000000002',now()),
  ('00000000-0000-4000-8000-000000000003',null);
 set local role anon;
+do $$ begin assert public.natal_launch_status() = 'paused'; end $$;
 do $$ begin
   perform public.natal_waitlist();
   raise exception 'anonymous access';
@@ -23,6 +24,8 @@ do $$ begin
 end $$;
 reset role;
 update leva_private.registration set accepting=true;
+set local role anon;
+do $$ begin assert public.natal_launch_status() = 'open'; end $$;
 set local role authenticated;
 do $$ begin
   assert public.natal_waitlist('join');

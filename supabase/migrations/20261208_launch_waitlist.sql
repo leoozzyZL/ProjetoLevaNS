@@ -50,4 +50,14 @@ end;
 $$;
 revoke all on function public.natal_waitlist(text) from public, anon, authenticated;
 grant execute on function public.natal_waitlist(text) to authenticated;
+-- Minimal public readiness signal for builds. Never return subscriber data.
+create function public.natal_launch_status() returns text
+language sql stable security definer set search_path='' as $$
+  select case
+    when to_regclass('public.leva_profiles') is not null then 'invalid'
+    when accepting then 'open' else 'paused' end
+  from leva_private.registration where singleton
+$$;
+revoke all on function public.natal_launch_status() from public;
+grant execute on function public.natal_launch_status() to anon, authenticated;
 commit;
