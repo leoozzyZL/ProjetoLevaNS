@@ -88,3 +88,26 @@ one_winner(race("ride_members where account=fixture_id(5)", [
 assert sql("select count(*) from leva_private.rides where driver=fixture_id(5) and phase='accepted'")=='1'
 assert sql("select count(*) from leva_private.rides where phase='requested'")=='1'
 print("One driver, two offers: only one accepted")
+
+# Only synthetic data, no provider or external payments.
+trip = sql("select id from leva_private.rides where phase='accepted'")
+sql(f"""update leva_private.rides set phase='underway' where id='{trip}';
+ update leva_private.rides set phase='completed' where id='{trip}';
+ update leva_private.payment_gate set accepting=true""")
+bill = f"ride_bills where ride='{trip}'"
+reservations = race(bill, [f"select leva_private.reserve_charge('{trip}','test')"] * 2)
+assert all(rc == 0 for rc, _, _ in reservations), reservations
+responses = [json.loads(out) for _, out, _ in reservations]
+assert sum(r['dispatch'] for r in responses) == 1
+token = responses[0]['key']
+assert responses[1]['key'] == token
+sql("update leva_private.payment_gate set accepting=false")
+for kind in ('capture', 'refund'):
+    results = race(bill, [
+        f"select leva_private.record_payment('{token}','test','{kind}-{i}','x','{kind}',1334,'BRL')"
+        for i in range(2)])
+    assert all(rc == 0 for rc, _, _ in results), results
+    assert sorted(out for _, out, _ in results) == ['f','t'], results
+assert sql("select count(*) from leva_private.payment_ledger") == '2'
+assert sql("select sum(amount) from leva_private.payment_ledger") == '0'
+print("One dispatch, one capture, one full reversal under contention")

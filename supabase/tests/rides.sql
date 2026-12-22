@@ -82,4 +82,59 @@ do $$declare r uuid; begin
  assert natal_trip('cancel',r,fixture_id(122))->>'outcome'='cancelled';
  assert natal_trip('request',fixture_id(13),fixture_id(123))->>'outcome'='cancelled';
 end$$;
+-- Reuse the completed trip, repeated finish and cancellation above.
+reset role;
+do $$declare r uuid; res jsonb; k uuid; who text;
+begin
+ assert (select count(*) from leva_private.ride_bills)=1;
+ select ride into strict r from leva_private.ride_bills;
+ foreach who in array array['anon','authenticated','service_role'] loop
+  assert not has_function_privilege(who,'leva_private.reserve_charge(uuid,text)','execute');
+  assert not has_function_privilege(who,'leva_private.record_payment(uuid,text,text,text,text,bigint,text)','execute');
+  assert not has_table_privilege(who,'leva_private.payment_ledger','insert');
+ end loop;
+ assert not has_function_privilege('anon','public.natal_statement()','execute');
+ perform pg_temp.expect_error(format('select leva_private.reserve_charge(%L,''test'')',r),'charges paused');
+ update leva_private.payment_gate set accepting=true;
+ perform pg_temp.expect_error('select leva_private.reserve_charge(id,''test'') from leva_private.rides where phase=''cancelled''','ride not billable');
+ res:=leva_private.reserve_charge(r,'test');
+ k:=(res->>'key')::uuid;
+ assert res->>'dispatch'='true' and res->>'amount_cents'='1334';
+ assert leva_private.reserve_charge(r,'test')=res||'{"dispatch":false}'::jsonb;
+ perform pg_temp.expect_error(format('select leva_private.reserve_charge(%L,''other'')',r),'provider conflict');
+ update leva_private.payment_gate set accepting=false;
+ perform pg_temp.expect_error(format('select leva_private.record_payment(%L,''test'',''a'',''x'',''refund'',1334,''BRL'')',k),'capture required');
+ perform pg_temp.expect_error(format('select leva_private.record_payment(%L,''test'',''a'',''x'',''capture'',1335,''BRL'')',k),'invalid payment');
+ perform pg_temp.expect_error(format('select leva_private.record_payment(%L,''test'',''a'',''x'',''capture'',1334,''USD'')',k),'invalid payment');
+ assert not exists(select from leva_private.payment_ledger);
+ assert leva_private.record_payment(k,'test','a','x','capture',1334,'BRL');
+ assert not leva_private.record_payment(k,'test','a','x','capture',1334,'BRL');
+ assert not leva_private.record_payment(k,'test','b','x','capture',1334,'BRL');
+ perform pg_temp.expect_error(format('select leva_private.record_payment(%L,''test'',''c'',''y'',''capture'',1334,''BRL'')',k),'charge conflict');
+ perform pg_temp.expect_error(format('select leva_private.record_payment(%L,''test'',''a'',''x'',''refund'',1334,''BRL'')',k),'event conflict');
+ assert (select count(*) from leva_private.payment_ledger)=1;
+ assert (select platform_delta from leva_private.payment_ledger)=145;
+ perform pg_temp.expect_error('delete from leva_private.payment_ledger','immutable financial record');
+end $$;
+set local role authenticated;
+do $$declare item jsonb;begin
+ perform fixture_as(1);
+ item:=public.natal_statement()->0;
+ assert item->>'total_cents'='1334' and item->>'status'='paid' and not item?'commission_cents';
+ perform fixture_as(2);
+ assert public.natal_statement()='[]'::jsonb;
+ perform fixture_as(4);
+ item:=public.natal_statement()->0;
+ assert item->>'confirmed_cents'='1189' and not item?'fee_cents';
+end $$;
+reset role;
+do $$declare k uuid;begin
+ select token into strict k from leva_private.charge_intents;
+ assert leva_private.record_payment(k,'test','c','x','refund',1334,'BRL');
+ assert not leva_private.record_payment(k,'test','d','x','refund',1334,'BRL');
+ assert not leva_private.record_payment(k,'test','e','x','capture',1334,'BRL');
+ assert (select sum(amount)=0 and sum(driver_delta)=0 and sum(platform_delta)=0 from leva_private.payment_ledger);
+ assert public.natal_statement()->0->>'status'='refunded';
+ assert public.natal_statement()->0->>'confirmed_cents'='0';
+end $$;
 rollback;

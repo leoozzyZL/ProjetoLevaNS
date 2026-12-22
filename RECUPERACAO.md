@@ -18,3 +18,7 @@ Uma única transação de leitura do pg_dump exporta as linhas da lista, dos can
 ## Viagens
 
 Após a migração de corridas, o arquivo local também inclui participantes, cotações, corridas e eventos. Os endereços são dados pessoais. A rotina continua desligada. Não inclui os PINs, as ofertas transitórias ou a autorização de abertura. Nunca reativar viagens automaticamente após uma restauração. Manter o serviço fechado, revisar a elegibilidade dos participantes e reconciliar cada atendimento pendente por um procedimento de suporte antes da retomada. Não apagar o histórico para liberar uma nova corrida.
+
+## Financeiro
+
+A seleção de tabelas inclui contas por corrida, reservas, lançamentos e recibos de eventos. A permissão de cobrar fica fora da cópia. Restaurar em base vazia com pagamentos bloqueados. Conferir os lançamentos e conciliar com o provedor inclusive o período após a cópia. Uma reserva ausente na cópia não prova que a cobrança não ocorreu. Nunca reenviar automaticamente.
