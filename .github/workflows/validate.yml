@@ -40,6 +40,7 @@ jobs:
             -f supabase/migrations/20261208_launch_waitlist.sql \
             -f supabase/migrations/20261211_registration_gate.sql \
             -f supabase/migrations/20261212_driver_review.sql \
+            -f supabase/migrations/20261213_rides.sql \
             -f supabase/tests/launch_waitlist.sql \
             -f supabase/tests/driver_review.sql
         env:
@@ -86,3 +87,15 @@ jobs:
           SQL
           psql -v ON_ERROR_STOP=1 -d restore_check -f supabase/tests/launch_waitlist.sql
           psql -v ON_ERROR_STOP=1 -d restore_check -f supabase/tests/driver_review.sql
+
+      - name: Testar corridas e disputas com sessões simultâneas
+        timeout-minutes: 3
+        env:
+          PGHOST: localhost
+          PGUSER: postgres
+          PGPASSWORD: ci-only
+        run: |
+          set -eo pipefail
+          { echo 'begin;'; cat scripts/ride-fixture.sql supabase/tests/rides.sql; } |
+            psql -X -v ON_ERROR_STOP=1 -d restore_check
+          python3 scripts/test-ride-races.py
