@@ -121,3 +121,13 @@ assert sum(rc == 0 for rc, _, _ in results) == 1, results
 assert sum('action limit reached' in err for _, _, err in results) == 1, results
 assert sql("select hits from leva_private.action_limits where account=fixture_id(2) and scope='join'") == '3'
 print("Last action slot consumed only once")
+
+# Different accounts contend for the last shared slot.
+sql("update leva_private.launch_budgets set hits=0,max_hits=1,started=now() where scope='join'")
+sql("update leva_private.action_limits set started=now()-interval '2 minutes' where scope='join'")
+results = race("launch_budgets where scope='join'", [
+    f"select leva_private.count_action(fixture_id({actor}),'join',3)" for actor in [1,2]])
+assert sum(rc == 0 for rc, _, _ in results) == 1, results
+assert sum('shared action limit reached' in err for _, _, err in results) == 1, results
+assert sql("select hits from leva_private.launch_budgets where scope='join'") == '1'
+print("Different accounts share the last slot safely")

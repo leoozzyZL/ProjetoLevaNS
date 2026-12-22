@@ -83,3 +83,13 @@ A equipe autorizada pode consultar `select leva_private.operation_health();` no 
 Os limites iniciais por conta em janelas de um minuto são três entradas na lista, cinco novos recibos de solicitação de corrida, 30 recusas e 30 decisões de análise. Somente gravações confirmadas contam. Saída da lista, cancelamento e encerramento de viagens permanecem livres. Leituras, tentativas revertidas e ataques distribuídos ainda exigem proteção na entrada da API.
 
 O histórico privado `leva_private.action_log` guarda horário, identificadores internos, login técnico, área e evento. Ações diretas de banco podem ter ator nulo e login compartilhado. Para corridas, consultar também `ride_events`. O histórico bloqueia alterações ordinárias, mas administradores do banco podem alterar sua proteção. Antes de abrir, definir retenção, descarte controlado, acesso individual dos operadores e destino dos alertas.
+
+## Alertas e revisão de registros
+
+Use `select leva_private.launch_alerts();` com credencial de operador. A rotina retorna contagens e indicadores. Acesso negado, ausência de resposta ou resultado incompleto exigem investigação. A consulta cobre o banco comercial. Ela não verifica disponibilidade da interface ou entrega de e-mails.
+
+- Investigar imediatamente se `alert` for verdadeiro. Além dos critérios anteriores, o relatório detecta a falta de um dos quatro limites compartilhados, cinco falhas de PIN e limites coletivos atingidos nos últimos 65 minutos.
+- Na janela de um minuto, todas as contas juntas podem efetuar até 60 entradas na lista, 120 novos recibos de pedido, 240 recusas e 90 decisões. Valores iniciais para o pré-lançamento, sujeitos a testes de carga e ajuste. Ao atingir um limite, só essa operação fica bloqueada até a renovação. Os demais limites individuais continuam valendo.
+- Esta proteção atua na gravação. Solicitações HTTP, consultas, autenticação e erros revertidos ainda consomem recursos. Verificar picos nos logs da API e do Auth antes de abrir o serviço. Evitar bloquear redes compartilhadas sem validar o tráfego.
+- `review_30d` conta registros de auditoria com 720 horas ou mais, inclusive. Revisar finalidade, necessidade, incidentes em aberto e cópias antes de determinar o prazo de descarte. Nenhuma exclusão, anonimização ou exportação automática. O período de revisão não altera a retenção de registros financeiros, logs do provedor ou backups.
+- O alerta local do chat depende do aplicativo aberto, da máquina disponível e da conexão com o Supabase. Para operação contínua, validar um monitor independente e testar o recebimento com um incidente controlado antes do lançamento.

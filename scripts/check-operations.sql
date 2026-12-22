@@ -2,16 +2,14 @@
 begin read only;
 set local statement_timeout='5s';
 do $$
-declare health jsonb:=leva_private.operation_health();
+declare report jsonb:=leva_private.launch_alerts();
 begin
- raise notice 'Leva Nós %',health;
- if (health->>'gate_anomaly')::boolean
-    or (health->>'pin_failures_15m')::bigint>=5
-    or (health->>'locked_trips')::bigint>0
-    or (health->>'unanswered_10m')::bigint>0
-    or (health->>'unconfirmed_15m')::bigint>0
-    or (health->>'missing_bills')::bigint>0 then
+ raise notice 'Leva Nós %',report;
+ if (report->>'alert')::boolean is distinct from false then
   raise exception 'Leva Nós requires operator review';
+ end if;
+ if (report->>'review_30d')::bigint>0 then
+  raise notice 'Revisar auditoria de 30 dias. Nenhum registro foi apagado.';
  end if;
 end $$;
 commit;

@@ -38,4 +38,42 @@ update leva_private.action_limits set started=now()-interval '2 minutes' where a
 set local role authenticated;
 select fixture_as(1);
 do $$begin assert natal_waitlist('join'); end $$;
+reset role;
+do $$declare r text; due bigint;
+begin
+ foreach r in array array['anon','authenticated','service_role'] loop
+  assert not has_table_privilege(r,'leva_private.launch_budgets','update');
+  assert not has_function_privilege(r,'leva_private.launch_alerts()','execute');
+ end loop;
+ due:=(leva_private.launch_alerts()->>'review_30d')::bigint;
+ insert into leva_private.action_log(area,event,logged_at)
+ values ('fixture','old',now()-interval '720 hours'),('fixture','recent',now()-interval '719 hours');
+ assert (leva_private.launch_alerts()->>'review_30d')::bigint=due+1;
+ assert exists(select from leva_private.action_log where event='old');
+end $$;
+-- Both accounts are already enrolled. Exit must stay available during overload.
+update leva_private.launch_budgets set started=now(),hits=0,max_hits=1 where scope='join';
+set local role authenticated;
+do $$begin
+ perform fixture_as(1);
+ assert not natal_waitlist('leave');
+ assert natal_waitlist('join');
+ assert natal_waitlist('join');
+ perform fixture_as(2);
+ assert not natal_waitlist('leave');
+ begin
+  perform natal_waitlist('join');
+  raise exception 'global limit missing';
+ exception when sqlstate 'PT429' then assert sqlerrm='shared action limit reached'; end;
+ assert not natal_waitlist('status');
+end $$;
+reset role;
+do $$begin
+ assert leva_private.launch_alerts()->>'limits_65m'='1';
+ assert (select hits from leva_private.action_limits where account=fixture_id(2) and scope='join')=1;
+ assert (select hits from leva_private.launch_budgets where scope='request')=0;
+end $$;
+update leva_private.launch_budgets set started=now()-interval '2 minutes' where scope='join';
+set local role authenticated;
+do $$begin assert natal_waitlist('join'); end $$;
 rollback;

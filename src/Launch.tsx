@@ -28,7 +28,7 @@ function Waitlist({ user, enabled }: { user: User; enabled: boolean }) {
       const { data, error } = await (signal ? request.abortSignal(signal) : request);
       if (signal?.aborted) return;
       if (error?.code === "PT429") {
-        setError("Muitas inscrições seguidas. Aguarde um minuto antes de entrar novamente.");
+        setError("Limite temporário de inscrições atingido. Aguarde um minuto e tente novamente.");
         return;
       }
       if (error?.code === "P0001" && error.message === "registration paused") {
