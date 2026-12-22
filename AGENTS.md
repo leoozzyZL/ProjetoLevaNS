@@ -27,12 +27,21 @@ Vite 8, Tailwind CSS 4 e Supabase Auth.
 
 Preserve os fluxos existentes, a identidade visual e o suporte ao celular.
 Simular viagens e acessar a demonstração exigem uma conta autenticada.
-Os cenários de demonstração são fictícios e guardados no navegador por conta e perfil.
+O login é isolado por aba: preserve sessionStorage e os canais de autenticação separados
+em src/lib/tabAuthStorage.ts. Realtime do banco continua conectando contas diferentes.
+Execute node --test src/lib/tabAuthStorage.test.mjs ao alterar a autenticação.
+As viagens e os pagamentos são fictícios. O painel usa Supabase com RLS e comandos
+validados no servidor. O acesso ao Teste individual foi retirado; seus arquivos legados
+não fazem parte do fluxo publicado. Veja CONNECTED_DEMO.md.
 O perfil do cadastro define exclusivamente o painel: não oferecer troca entre passageiro,
 motorista e parceiro. Universidade tem espaço institucional, sem fallback de passageiro.
-Preserve a máquina de estados e os cálculos em `src/components/demoScenario.ts`, incluindo
-as permissões de `transitionForRole`. Outros participantes e suporte são simulados dentro
-do painel do perfil da conta. Configurações do cenário de motorista não são admin real.
+Preserve os cálculos em `src/components/demoScenario.ts` e as permissões do servidor.
+Mensagens e etapas são compartilhadas apenas entre os participantes da viagem.
+Meu espaço reúne ajuda e segurança, benefícios fictícios e preferências. Protocolos,
+favoritos, ofertas, cupons e avaliações ficam no Supabase com RLS. Aparência fica no navegador.
+Ofertas antigas e protocolos locais são preservados para consulta; ofertas podem ser revisadas
+como novos cadastros. Cupons emitidos mantêm suas condições e só podem ser usados uma vez. Não oferecer
+edição de tarifa, comissão ou controles administrativos a passageiros e motoristas.
 O convite de cadastro/login em `#cadastro` só aparece para visitantes deslogados.
 Execute também `node --test src/components/demoScenario.test.mjs` ao alterar esses fluxos.
 Use somente chaves públicas nas variáveis `VITE_*`; não versionar `.env.local` ou senhas.

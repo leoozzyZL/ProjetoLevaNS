@@ -1,0 +1,143 @@
+/* Loaded after the site styles so keyboard and reading preferences apply everywhere. */
+:root { --blue: #0868b4; }
+.sr-only { position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; border: 0; }
+[hidden] { display: none !important; }
+.skip-link { position: fixed; top: 8px; left: 12px; z-index: 1000; transform: translateY(-180%); padding: 12px 18px; border-radius: 8px; background: #fff; color: #064f91; font-weight: 700; }
+.skip-link:focus { transform: translateY(0); }
+:where(a, button, input, select, textarea, summary, [tabindex]):focus-visible { outline: 3px solid #075496 !important; outline-offset: 3px !important; box-shadow: 0 0 0 6px #fff !important; }
+:where(main, section)[tabindex="-1"]:focus { outline-offset: -4px; }
+:where(button, input, select, textarea) { font: inherit; }
+button, .auth-close { min-height: 44px; }
+button { white-space: normal; }
+:where(input, select, textarea) { min-height: 44px; font-size: 1rem; }
+/* Composite fields own the focus indicator; their inner input must not draw another. */
+:is(.field, .search-field):focus-within,
+.auth-password-wrap:has(input:focus) { outline: 2px solid #075496; outline-offset: 1px; box-shadow: none !important; }
+.auth-password-wrap:focus-within:not(:has(input:focus)) { outline: none; }
+:is(.field, .search-field, .auth-password-wrap) input:focus-visible { outline: none !important; box-shadow: none !important; }
+:is(.field, .search-field):focus-within { border-color: transparent; }
+.women-option:focus-within { outline: 3px solid #075496; outline-offset: 5px; }
+.primary { background: linear-gradient(110deg, #075fae, #0875be); }
+:where(.auth-muted, .disclaimer, .ride-disclaimer, .price-note) { color: #526781; }
+:where(.auth-field, .filters, .nav, .auth-dialog button, .auth-intro) { font-size: .875rem; }
+section[id], main[id] { scroll-margin-top: 100px; }
+dialog.auth-backdrop { position: fixed; inset: 0; width: 100%; max-width: none; height: 100dvh; max-height: none; margin: 0; border: 0; color: inherit; overflow: hidden; }
+dialog.auth-backdrop:not([open]) { display: none; }
+dialog.auth-backdrop::backdrop { background: transparent; }
+.auth-dialog { min-width: 0; overflow-wrap: anywhere; overscroll-behavior: contain; }
+.auth-close { min-width: 44px; z-index: 2; }
+.auth-field > label { font-weight: 600; }
+.auth-password-wrap { min-width: 0; }
+.auth-password-wrap input { min-width: 0; }
+.auth-password-wrap button { min-width: 64px; }
+.auth-dialog h2 { padding-right: 32px; }
+.auth-dialog h2:focus { outline: none; }
+.auth-dialog p, .auth-dialog li { line-height: 1.65; }
+.accessibility-panel { width: min(100%, 560px); }
+.accessibility-panel h2 { margin: 0 0 16px; font-size: 1.75rem; }
+.accessibility-panel > p { margin: 16px 0; font-size: 1rem; color: #405977; }
+.accessibility-panel fieldset { margin: 24px 0; border: 0; padding: 0; min-width: 0; }
+.accessibility-panel legend { font-weight: 700; margin-bottom: 12px; }
+.accessibility-sizes { display: flex; flex-wrap: wrap; gap: 10px; }
+.accessibility-sizes button { padding: 8px 12px; background: #edf6fd; border: 1px solid #8eb5d6; border-radius: 8px; color: #103659; }
+.accessibility-sizes button[aria-pressed="true"] { background: #0868b4; color: white; border-color: #0868b4; }
+.accessibility-option { display: flex; align-items: center; gap: 12px; padding: 12px 0; font-size: 1rem; cursor: pointer; }
+.accessibility-option input { width: 24px; min-width: 24px; height: 24px; min-height: 24px; accent-color: #0868b4; }
+.accessibility-panel > button + button { margin-top: 14px; }
+.accessibility-panel .accessibility-help { font-size: .875rem; }
+.nav { flex-wrap: wrap; }
+.route-map figcaption, .route-map-notice { font-size: .875rem; }
+.route-map-instructions { padding: 8px 12px; font-size: .875rem; color: #405977; }
+.route-map-skip { display: inline-block; padding: 8px 12px; color: #075496; text-decoration: underline; }
+.leaflet-control-zoom a { min-width: 44px; min-height: 44px; display: grid; place-items: center; }
+/* Reflow enlarged text without imposing fixed card heights. Tables remain scrollable. */
+.ride-card, .plan-card, .partner-card, .cta-auth { min-width: 0; height: auto; }
+:where(.auth-account-card, .auth-account-card > div) { min-width: 0; }
+:where(.hero, .section, .ride-card, .marketplace) { overflow-wrap: anywhere; }
+.comparison { overflow-x: auto; }
+.comparison-row { min-width: 650px; }
+html[data-reduced-motion="true"] { scroll-behavior: auto !important; }
+html[data-reduced-motion="true"] *, html[data-reduced-motion="true"] *::before, html[data-reduced-motion="true"] *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; }
+}
+/* Keep map imagery unchanged. All other content receives a high contrast palette. */
+html[data-contrast="true"] { color-scheme: dark; background: #000; }
+html[data-contrast="true"] :where(body, .app-shell, .auth-backdrop) { background: #000 !important; color: #fff !important; }
+html[data-contrast="true"] :where(header, footer, main, section, article, nav, form, fieldset, table, tr, td, th, div, label, span, small, p, h1, h2, h3, h4, strong, dl, dt, dd, li, legend, figcaption):not(.route-map, .route-map *) { background-color: #000 !important; background-image: none !important; color: #fff !important; border-color: #fff !important; }
+/* Preserve button shapes: contrast must not add boxes to borderless actions. */
+html[data-contrast="true"] :where(button):not(.route-map *) { background: #000 !important; color: #fff !important; }
+html[data-contrast="true"] :where(input, select, textarea):not(.route-map *) { background: #000 !important; color: #fff !important; border: 1px solid #fff !important; }
+html[data-contrast="true"] :is(.auth-password-wrap, .search-field, .field) input { border: 0 !important; }
+html[data-contrast="true"] :where(button):not(.route-map *, :disabled, .primary, .active, [aria-pressed="true"]):is(:hover, :focus-visible) { color: #ffec70 !important; }
+html[data-contrast="true"] :where(a):not(.route-map *) { color: #ffec70 !important; text-decoration: underline; }
+html[data-contrast="true"] :where(button[aria-pressed="true"], button.primary, button.active):not(.route-map *) { background: #ffec70 !important; color: #000 !important; border-color: #ffec70 !important; }
+html[data-contrast="true"] button:disabled { opacity: 1; border-style: dashed !important; color: #bbb !important; }
+html[data-contrast="true"] :where(input, textarea)::placeholder { color: #ddd !important; opacity: 1; }
+html[data-contrast="true"] :focus-visible { outline-color: #ffec70 !important; box-shadow: 0 0 0 6px #000 !important; }
+html[data-contrast="true"] .route-map { color-scheme: light; background: white; color: #142c45; }
+html[data-contrast="true"] .route-map :where(p, span, strong, figcaption) { color: #142c45; }
+@media (max-width: 760px) {
+  dialog.auth-backdrop { padding: 12px; }
+  .auth-dialog { max-height: calc(100dvh - 24px); padding: 26px 20px; }
+  .header { gap: 10px; }
+  .hero h1 { font-size: clamp(2rem, 8vw, 3.5rem); }
+  .accessibility-panel h2 { font-size: 1.5rem; }
+}
+@media (forced-colors: active) {
+  :focus-visible { outline: 3px solid Highlight !important; }
+  button[aria-pressed="true"] { border: 3px solid Highlight; }
+}
+/* Keep navigation reachable when text is enlarged, including short screens. */
+.nav-open { max-height: calc(100dvh - 80px); overflow-y: auto; }
+html[data-text-size]:not([data-text-size="100"]) .nav { display: none; position: absolute; top: 76px; left: 0; right: 0; padding: 20px; background: #fff; flex-direction: column; gap: 12px; box-shadow: 0 10px 30px #102c4533; }
+html[data-text-size]:not([data-text-size="100"]) .nav-open { display: flex; }
+html[data-text-size]:not([data-text-size="100"]) .nav button { text-align: left; padding: 8px; }
+html[data-text-size]:not([data-text-size="100"]) .menu-button { display: block; }
+html[data-text-size]:not([data-text-size="100"]) .nav .mobile-auth-link,
+html[data-text-size]:not([data-text-size="100"]) .nav .mobile-create-account { display: block; }
+html[data-text-size]:not([data-text-size="100"]) .header-actions > :not(.menu-button) { display: none; }
+html[data-text-size]:not([data-text-size="100"]) .hero,
+html[data-text-size]:not([data-text-size="100"]) .demo-driver-grid,
+html[data-text-size]:not([data-text-size="100"]) .demo-field-grid,
+html[data-text-size]:not([data-text-size="100"]) .demo-metrics { grid-template-columns: minmax(0, 1fr); }
+html[data-text-size]:not([data-text-size="100"]) .demo-form-footer,
+html[data-text-size]:not([data-text-size="100"]) .demo-section-heading { flex-wrap: wrap; }
+html[data-contrast="true"] :where(button.primary, button[aria-pressed="true"], button.active) :where(span, strong) { background: transparent !important; color: inherit !important; }
+.demo-notice, .demo-metrics span, .demo-metrics small, .demo-panel .demo-help, .demo-route span { font-size: .875rem; }
+.hero-copy > p, .section-heading > p, .audience-card > p, .partner-card > p, .plan-card > p, .cta-auth > p, .auth-intro { font-size: 1rem; }
+@media (max-width: 850px) { html[data-text-size]:not([data-text-size="100"]) .nav { top: 68px; } }
+.nav-open { flex-wrap: nowrap; }
+
+.app-shell { min-width: 0; }
+.auth-muted, .auth-contact-help, .auth-password-guide, .auth-confirm-help p,
+.disclaimer, .plans-note, .table-note, .ride-note { color: #526781; }
+.disclaimer.dark { color: #b5cee1; }
+.demo-metrics :is(span, small), .demo-panel .demo-help, .demo-offer > small { color: #526781; }
+
+@media (min-width: 851px) and (max-width: 1100px) {
+  .header .nav { display: none; position: absolute; top: 76px; left: 0; right: 0; padding: 20px; background: white; flex-direction: column; gap: 12px; }
+  .header .nav-open { display: flex; }
+  .header .nav button { text-align: left; padding: 8px; }
+  .header .nav .mobile-auth-link, .header .nav .mobile-create-account, .menu-button { display: block; }
+  .header-actions > :not(.menu-button) { display: none; }
+}
+
+/* Complete selected/disabled states without adding borders to text actions. */
+html[data-contrast="true"] :where(button.primary,button[aria-pressed="true"],button.active) :where(p,small,svg) { background:transparent !important;color:inherit !important; }
+html[data-contrast="true"] button:disabled { background:#000 !important;color:#bbb !important; }
+html[data-contrast="true"] :where(summary) { color:#fff !important; }
+html[data-contrast="true"] :where(.field,.search-field,.auth-password-wrap,.women-option):focus-within { outline-color:#ffec70; }
+html[data-contrast="true"] .journey-chat-log p.mine { border-inline-start:4px solid #ffec70 !important; }
+html[data-contrast="true"] .journey-chat-log p.mine strong { color:#ffec70 !important; }
+html[data-contrast="true"] .route-map :where(button,a,summary):focus-visible { outline:3px solid #075496 !important;box-shadow:0 0 0 6px #fff !important; }
+html[data-contrast="true"] .route-map button:disabled { background:#eee !important;color:#555 !important; }
+
+/* High contrast and OS forced colors keep the same single owner of field focus. */
+html[data-contrast="true"] :is(.field,.search-field):focus-within,
+html[data-contrast="true"] .auth-password-wrap:has(input:focus) { outline-color:#ffec70; }
+html[data-contrast="true"] :is(.field,.search-field,.auth-password-wrap) input:focus-visible { outline:none !important;box-shadow:none !important; }
+@media(forced-colors:active){
+ :is(.field,.search-field):focus-within,.auth-password-wrap:has(input:focus){outline:2px solid Highlight !important;}
+ :is(.field,.search-field,.auth-password-wrap) input:focus-visible{outline:none !important;box-shadow:none !important;}
+}

@@ -1,4 +1,8 @@
-# Leva Nós — Projeto A3
+# Leva Nós · Natal/RN
+
+A versão pública é de pré-lançamento. Leia [o roteiro de ativação](LANCAMENTO.md) antes de configurar a lista de interesse. Use `pnpm dev` para a página pública e `pnpm dev:demo` para o projeto acadêmico. O pacote público não inclui o painel de corridas.
+
+## Origem do projeto
 
 Projeto acadêmico de mobilidade voltado à comunidade, com proposta inicial em Natal/RN. O site apresenta o modelo de negócio e permite demonstrar as jornadas de passageiro, motorista e parceiro local.
 
@@ -71,7 +75,7 @@ Para projetos antigos, a chave pública `anon` pode ser configurada como `VITE_S
 A configuração do provedor de e-mail, URLs de retorno e recuperação de senha está em [AUTH_SETUP.md](AUTH_SETUP.md).
 
 ```sh
-pnpm dev
+pnpm dev:demo
 ```
 
 Abra [localhost:8443](http://localhost:8443/). O acesso à demonstração exige uma conta autenticada. Sem as variáveis do Supabase, a página institucional abre, mas os fluxos de autenticação ficam indisponíveis.

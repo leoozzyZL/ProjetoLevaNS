@@ -4,6 +4,7 @@ import AuthDialog, { type AccountRole, type AuthMode } from "./components/AuthDi
 import { supabase } from "./lib/supabase";
 import { estimateTrip, type TripEstimate } from "./lib/tripRouting";
 import RouteMap from "./components/RouteMap";
+import AccessibilityPanel from "./components/AccessibilityPanel";
 
 type IconName =
   | "arrow"
@@ -259,6 +260,15 @@ export default function App() {
   const [search, setSearch] = useState("");
   const [toast, setToast] = useState("");
   const [referencesOpen, setReferencesOpen] = useState(false);
+  const [accessibilityOpen, setAccessibilityOpen] = useState(false);
+  useEffect(() => {
+    if (!menu) return;
+    const escape = (event: KeyboardEvent) => {
+      if (event.key === "Escape" && !document.querySelector("dialog[open]")) { setMenu(false); document.getElementById("menu-toggle")?.focus(); }
+    };
+    window.addEventListener("keydown", escape);
+    return () => window.removeEventListener("keydown", escape);
+  }, [menu]);
   const [authUser, setAuthUser] = useState<User | null>(null);
   const [authReady, setAuthReady] = useState(!supabase);
   const signedInRole = authUser?.user_metadata?.role;
@@ -380,23 +390,31 @@ export default function App() {
   }
 
   function scrollTo(id: string) {
-    document.getElementById(id)?.scrollIntoView({ behavior: "smooth" });
+    const target = document.getElementById(id);
+    if (target) {
+      target.tabIndex = -1;
+      target.focus({ preventScroll: true });
+      target.scrollIntoView({ behavior: document.documentElement.dataset.reducedMotion === "true" || matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+    }
     setMenu(false);
   }
 
   return (
     <div className="app-shell">
+      <a className="skip-link" href="#conteudo-principal">Pular para o conteúdo principal</a>
+      <AccessibilityPanel open={accessibilityOpen} onClose={() => setAccessibilityOpen(false)}/>
       <header className="header">
         <a className="brand" href="#inicio" aria-label="Leva Nós — início">
           <span>leva</span> nós
           <i />
         </a>
-        <nav className={menu ? "nav nav-open" : "nav"} aria-label="Navegação principal">
+        <nav id="main-navigation" className={menu ? "nav nav-open" : "nav"} aria-label="Navegação principal">
           <button onClick={() => scrollTo("como-funciona")}>Como funciona</button>
           <button onClick={() => scrollTo("beneficios")}>Benefícios</button>
           <button onClick={() => scrollTo("seguranca")}>Segurança</button>
           <button onClick={() => scrollTo("planos")}>Planos</button>
           <button onClick={openDemo}>Demonstração</button>
+          <button onClick={() => setAccessibilityOpen(true)}>Acessibilidade</button>
           {!authUser && (
             <button className="mobile-auth-link" onClick={() => openAuth("login")}>
               Entrar
@@ -423,6 +441,9 @@ export default function App() {
           </button>
           <button
             className="menu-button"
+            id="menu-toggle"
+            aria-expanded={menu}
+            aria-controls="main-navigation"
             aria-label={menu ? "Fechar menu" : "Abrir menu"}
             onClick={() => setMenu(!menu)}
           >
@@ -431,7 +452,7 @@ export default function App() {
         </div>
       </header>
 
-      <main>
+      <main id="conteudo-principal" tabIndex={-1}>
         <section className="hero" id="inicio">
           <div className="route-art route-one">
             <span />
@@ -447,7 +468,7 @@ export default function App() {
               <em>Novas possibilidades.</em>
             </h1>
             <p>Viagens, oportunidades de renda e benefícios para quem movimenta a cidade.</p>
-            <p style={{ fontSize: 13, lineHeight: 1.6 }}>Projeto acadêmico em demonstração. Corridas ainda não disponíveis.</p>
+            <p style={{ fontSize: "0.8125rem", lineHeight: 1.6 }}>Projeto acadêmico em demonstração. Corridas ainda não disponíveis.</p>
             <div className="hero-proof">
               <span>
                 <Icon name="shield" /> Segurança em cada etapa
@@ -459,8 +480,9 @@ export default function App() {
           </div>
 
           <div className="ride-card">
-            {!authUser ? <div className="audience-switch" role="tablist" aria-label="Escolha seu perfil">
+            {!authUser ? <div className="audience-switch" role="group" aria-label="Escolha seu perfil">
               <button
+                aria-pressed={audience === "passageiro"}
                 className={audience === "passageiro" ? "active" : ""}
                 onClick={() => {
                   setAudience("passageiro");
@@ -470,6 +492,7 @@ export default function App() {
                 Quero viajar
               </button>
               <button
+                aria-pressed={audience === "motorista"}
                 className={audience === "motorista" ? "active" : ""}
                 onClick={() => {
                   setAudience("motorista");
@@ -586,7 +609,7 @@ export default function App() {
                       })}
                     </strong>
                   </div>
-                  <dl style={{ margin: "16px 0", fontSize: 13, lineHeight: 1.6 }} aria-label="Composição do preço estimado">
+                  <dl style={{ margin: "16px 0", fontSize: "0.8125rem", lineHeight: 1.6 }} aria-label="Composição do preço estimado">
                     {[
                       ["Tarifa estimada da viagem", tripEstimate?.fare],
                       ["Taxa de serviço do passageiro", tripEstimate?.serviceFee],
@@ -619,7 +642,7 @@ export default function App() {
                 <span className="commission-pill">Condições propostas para motoristas</span>
                 <h2>Comece com mais incentivo.</h2>
                 <p>Veja como funciona a comissão sobre suas corridas.</p>
-                <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", fontSize: 12, lineHeight: 1.5, margin: "20px 0" }}>
+                <table style={{ width: "100%", borderCollapse: "collapse", tableLayout: "fixed", fontSize: "0.75rem", lineHeight: 1.5, margin: "20px 0" }}>
                   <caption style={{ textAlign: "left", fontWeight: 700, marginBottom: 10 }}>Exemplo com tarifa de R$ 20,00</caption>
                   <thead>
                     <tr style={{ background: "#eaf6ff", color: "#0758aa" }}>
@@ -643,7 +666,7 @@ export default function App() {
                     ))}
                   </tbody>
                 </table>
-                <p style={{ fontSize: 12, lineHeight: 1.6, marginBottom: 16 }}>
+                <p style={{ fontSize: "0.75rem", lineHeight: 1.6, marginBottom: 16 }}>
                   <b>Condição dos fundadores:</b> após os 90 dias, comissão de 3% garantida por 12 meses, mantendo avaliação igual ou superior a 4,8.
                 </p>
                 <button className="primary full" onClick={() => authUser ? openDemo() : openAuth("signup", "Motorista")}>
@@ -798,9 +821,10 @@ export default function App() {
                   aria-label="Buscar benefício"
                 />
               </label>
-              <div className="filters" aria-label="Filtrar categorias">
+              <div role="group" className="filters" aria-label="Filtrar categorias">
                 {["Todos", ...new Set(partners.map((partner) => partner.category))].map((item) => (
                   <button
+                    aria-pressed={filter === item}
                     className={filter === item ? "active" : ""}
                     onClick={() => setFilter(item)}
                     key={item}
@@ -810,6 +834,7 @@ export default function App() {
                 ))}
               </div>
             </div>
+            <p className="sr-only" role="status">{filteredPartners.length} benefícios encontrados.</p>
             <div className="partner-grid">
               {filteredPartners.map((partner) => (
                 <article className="partner-card" key={partner.category}>
@@ -1003,7 +1028,7 @@ export default function App() {
               <span className="kicker">EXTRATO DEMONSTRATIVO</span>
               <h3>Como acompanhar a economia da assinatura</h3>
               <p>Exemplo fictício para explicar a proposta do plano Mais. Os valores abaixo não são descontos disponíveis nem ofertas de parceiros confirmados.</p>
-              <dl style={{ margin: "16px 0", fontSize: 14 }}>
+              <dl style={{ margin: "16px 0", fontSize: "0.875rem" }}>
                 {[
                   ["Economia hipotética com combustível", "R$ 30,00"],
                   ["Economia hipotética com manutenção", "R$ 25,00"],
@@ -1027,13 +1052,13 @@ export default function App() {
             <span className="kicker">O DIFERENCIAL ESTÁ NA COMBINAÇÃO</span>
             <h2>Uma jornada voltada à comunidade.</h2>
           </div>
-          <div className="comparison" role="table" aria-label="Comparativo entre plataformas">
+          <div className="comparison" role="table" aria-label="Comparativo entre plataformas. Use as setas para rolar horizontalmente em telas menores." tabIndex={0}>
             <div className="comparison-row comparison-head" role="row">
-              <span />
-              <strong>Plataforma 1</strong>
-              <strong>Plataforma 2</strong>
-              <strong>Plataforma 3</strong>
-              <strong>Leva Nós</strong>
+              <span role="columnheader">Critério</span>
+              <strong role="columnheader">Plataforma 1</strong>
+              <strong role="columnheader">Plataforma 2</strong>
+              <strong role="columnheader">Plataforma 3</strong>
+              <strong role="columnheader">Leva Nós</strong>
             </div>
             {[
               [
@@ -1061,7 +1086,7 @@ export default function App() {
             ].map((row) => (
               <div className="comparison-row" role="row" key={row[0]}>
                 {row.map((cell, i) =>
-                  i === 0 ? <strong key={cell}>{cell}</strong> : <span key={cell}>{cell}</span>,
+                  i === 0 ? <strong role="rowheader" key={i}>{cell}</strong> : <span role="cell" key={i}>{cell}</span>,
                 )}
               </div>
             ))}
@@ -1159,7 +1184,8 @@ export default function App() {
           <div>
             <strong>Projeto</strong>
             <button onClick={() => scrollTo("planos")}>Planos</button>
-            <button onClick={() => setReferencesOpen(!referencesOpen)}>Referências</button>
+            <button onClick={() => setReferencesOpen(!referencesOpen)} aria-expanded={referencesOpen} aria-controls="research-references">Referências</button>
+            <button onClick={() => setAccessibilityOpen(true)}>Acessibilidade</button>
             {!authUser && <button onClick={() => openAuth("signup")}>Participar</button>}
           </div>
           <div className="academic-note">
@@ -1174,11 +1200,12 @@ export default function App() {
           className="references-toggle"
           onClick={() => setReferencesOpen(!referencesOpen)}
           aria-expanded={referencesOpen}
+          aria-controls="research-references"
         >
           Referências da pesquisa ({references.length}) <span>{referencesOpen ? "−" : "+"}</span>
         </button>
-        {referencesOpen && (
-          <div className="references">
+        {(
+          <div className="references" id="research-references" hidden={!referencesOpen}>
             {references.map((reference, index) => (
               <span key={reference}>
                 [{String(index + 1).padStart(2, "0")}] {reference}

@@ -1,0 +1,49 @@
+-- Run only in a disposable database after the migration.
+begin;
+insert into auth.users(id,email_confirmed_at) values
+ ('00000000-0000-4000-8000-000000000001',now()),
+ ('00000000-0000-4000-8000-000000000002',now()),
+ ('00000000-0000-4000-8000-000000000003',null);
+set local role anon;
+do $$ begin
+  perform public.natal_waitlist();
+  raise exception 'anonymous access';
+exception when insufficient_privilege then null;
+end $$;
+set local role authenticated;
+set local request.jwt.claim.sub = '00000000-0000-4000-8000-000000000001';
+do $$ begin
+  assert not public.natal_waitlist();
+  assert public.natal_waitlist('join');
+  assert public.natal_waitlist('join');
+  begin
+    perform * from leva_private.natal_waitlist;
+    raise exception 'direct read';
+  exception when insufficient_privilege then null;
+  end;
+  begin
+    perform public.natal_waitlist('approve');
+    raise exception 'invalid command';
+  exception when invalid_parameter_value then null;
+  end;
+end $$;
+set local request.jwt.claim.sub = '00000000-0000-4000-8000-000000000002';
+do $$ begin
+  assert not public.natal_waitlist();
+  assert public.natal_waitlist('join');
+  assert not public.natal_waitlist('leave');
+  assert not public.natal_waitlist('leave');
+end $$;
+set local request.jwt.claim.sub = '00000000-0000-4000-8000-000000000003';
+do $$ begin
+  perform public.natal_waitlist('join');
+  raise exception 'unconfirmed email';
+exception when insufficient_privilege then null;
+end $$;
+reset role;
+do $$ begin
+  assert (select count(*) from leva_private.natal_waitlist) = 1;
+  delete from auth.users where id = '00000000-0000-4000-8000-000000000001';
+  assert not exists (select from leva_private.natal_waitlist);
+end $$;
+rollback;

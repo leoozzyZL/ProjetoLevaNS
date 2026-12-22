@@ -1,0 +1,33 @@
+.feedback-notice { display: flex; align-items: flex-start; gap: 14px; width: min(100%, 540px); padding: 18px; border: 1px solid #b4d8c8; border-left: 4px solid #1d7b55; border-radius: 16px; background: #f3fbf7; color: #174f3b; box-shadow: 0 8px 28px #06283b24; overflow-wrap: anywhere; animation: feedback-appear .18s ease-out; }
+.feedback-notice-icon { display: grid; place-items: center; width: 36px; height: 36px; flex: 0 0 36px; background: #dcefe5; border-radius: 50%; color: #166344; }
+.feedback-notice-content { min-width: 0; flex: 1; }
+.feedback-notice-content strong { display: block; font-size: .9375rem; font-weight: 800; margin: 0 0 6px; }
+.feedback-notice-content p { margin: 0; font-size: .9375rem; line-height: 1.6; }
+.feedback-notice-close { display: grid; place-items: center; width: 44px; min-width: 44px; height: 44px; padding: 0; background: transparent; color: inherit; border: 1px solid transparent; border-radius: 10px; margin: -8px -8px 0 0; }
+.feedback-notice-close:hover { background: #dcefe5; border-color: #b4d8c8; }
+.feedback-notice-error { border-color: #e9c1b7; border-left-color: #ad3f2e; background: #fff7f4; color: #7f3025; }
+.feedback-notice-error .feedback-notice-icon { background: #f7e0d9; color: #983c2e; }
+.feedback-notice-error .feedback-notice-close:hover { background: #f7e0d9; }
+/* The modal and notice share the available height instead of overlapping. */
+dialog.auth-backdrop:has(> .feedback-notice) { flex-direction: column; gap: 14px; }
+dialog.auth-backdrop:has(> .feedback-notice) > .auth-dialog { flex: 0 1 auto; min-height: 0; margin: 0; }
+dialog.auth-backdrop > .feedback-notice { flex: 0 0 auto; max-height: 30dvh; overflow-y: auto; overscroll-behavior: contain; }
+@keyframes feedback-appear { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: translateY(0); } }
+@media (max-width: 560px) {
+ .feedback-notice { padding: 14px; gap: 10px; border-radius: 12px; }
+ .feedback-notice-icon { width: 30px; height: 30px; flex-basis: 30px; }
+ .feedback-notice-content strong, .feedback-notice-content p { font-size: .875rem; }
+ dialog.auth-backdrop:has(> .feedback-notice) { gap: 10px; }
+}
+@media (prefers-color-scheme: dark) {
+ .feedback-notice { background: #102e27; color: #e5f6ee; border-color: #50806a; }
+ .feedback-notice-icon { background: #214e3d; color: #b7edce; }
+ .feedback-notice-error { background: #361e1a; color: #ffe9e2; border-color: #c28372; }
+ .feedback-notice-error .feedback-notice-icon { background: #623128; color: #ffd2c4; }
+ .feedback-notice-close:hover { background: #214e3d; }
+}
+html[data-contrast="true"] .feedback-notice { background: #000; color: #fff; border: 2px solid #fff; }
+html[data-contrast="true"] .feedback-notice-content { background: #000 !important; color: #fff !important; }
+html[data-contrast="true"] .feedback-notice-close { border: 1px solid #fff; }
+@media (prefers-reduced-motion: reduce) { .feedback-notice { animation: none; } }
+html[data-reduced-motion="true"] .feedback-notice { animation: none; }

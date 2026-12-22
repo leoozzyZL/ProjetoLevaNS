@@ -1,0 +1,116 @@
+-- Run after the migration. All users and trips below are fictitious and rolled back.
+begin;
+create function pg_temp.check_true(ok boolean,label text) returns void language plpgsql as $$ begin if ok is distinct from true then raise exception 'FAIL: %',label; end if; end $$;
+create temporary table leva_test_ids(label text primary key,id uuid);
+alter table leva_test_ids enable row level security;
+create policy temp_test_ids on leva_test_ids for all to authenticated using(true) with check(true);
+grant select,insert,update on leva_test_ids to authenticated;
+insert into auth.users(id,email,raw_user_meta_data) values
+ ('a3000000-0000-4000-8000-000000000001','a3-passenger-a@example.test','{"role":"Passageiro","full_name":"Passageiro A fictício"}'),
+ ('a3000000-0000-4000-8000-000000000002','a3-passenger-b@example.test','{"role":"Passageiro","full_name":"Passageiro B fictício"}'),
+ ('a3000000-0000-4000-8000-000000000003','a3-driver-a@example.test','{"role":"Motorista","full_name":"Motorista A fictício"}'),
+ ('a3000000-0000-4000-8000-000000000004','a3-driver-b@example.test','{"role":"Motorista","full_name":"Motorista B fictício"}'),
+ ('a3000000-0000-4000-8000-000000000005','a3-driver-c@example.test','{"role":"Motorista","full_name":"Motorista C fictício"}'),
+ ('a3000000-0000-4000-8000-000000000006','a3-partner@example.test','{"role":"Parceiro local","full_name":"Parceiro fictício"}');
+do $$ declare n int; begin for n in 1..6 loop perform set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-'||lpad(n::text,12,'0'),true);perform public.leva_join();end loop;end $$;
+set local role anon;
+select pg_temp.check_true(not has_function_privilege(current_user,'public.leva_snapshot()','execute'),'anonymous cannot read snapshot');
+select pg_temp.check_true(not has_table_privilege(current_user,'public.leva_rides','select'),'anonymous cannot read rides');
+reset role;
+set local role authenticated;
+select pg_temp.check_true(not has_table_privilege(current_user,'public.leva_rides','insert,update,delete'),'client cannot write ride fields directly');
+select pg_temp.check_true(not has_table_privilege(current_user,'public.leva_secrets','select'),'PIN storage is not readable by clients');
+select set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-000000000003',true);
+select public.leva_command('documents');select public.leva_command('approve');select public.leva_command('selfie');select public.leva_command('online');
+select set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-000000000004',true);
+select public.leva_command('documents');select public.leva_command('approve');select public.leva_command('selfie');select public.leva_command('online');
+select set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-000000000001',true);
+select public.leva_command('verify');
+insert into leva_test_ids values('first',public.leva_command('request',null,'{"route":0,"payment":"Pix","fare":0,"total":0,"driver_id":"a3000000-0000-4000-8000-000000000003"}'));
+select pg_temp.check_true((public.leva_snapshot()->'rides'->0->>'total')::numeric=11.2,'prices are server calculated');
+do $$begin begin perform public.leva_command('request',null,'{"route":0,"payment":"Pix"}');raise exception 'FAIL: duplicate request';exception when others then if sqlerrm like 'FAIL:%' then raise;end if;end;end$$;
+select set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-000000000002',true);
+select pg_temp.check_true(jsonb_array_length(public.leva_snapshot()->'rides')=0,'passenger cannot see another account history');
+select pg_temp.check_true((select count(*)=0 from public.leva_rides),'ride RLS hides another passenger');
+do $$begin begin perform public.leva_command('cancel',(select id from leva_test_ids where label='first'));raise exception 'FAIL: outsider cancellation';exception when others then if sqlerrm like 'FAIL:%' then raise;end if;end;end$$;
+select set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-000000000005',true);
+select pg_temp.check_true(jsonb_array_length(public.leva_snapshot()->'offers')=0,'unprepared driver has no offers');
+do $$begin begin perform public.leva_command('accept',(select id from leva_test_ids where label='first'));raise exception 'FAIL: unprepared accept';exception when others then if sqlerrm like 'FAIL:%' then raise;end if;end;end$$;
+select set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-000000000003',true);
+select pg_temp.check_true((select count(*) from jsonb_array_elements(public.leva_snapshot()->'offers') o where o->>'id'=(select id::text from leva_test_ids where label='first'))=1,'eligible driver gets the passenger request');
+select pg_temp.check_true((select count(*)=1 from public.leva_offers where ride_id=(select id from leva_test_ids where label='first')),'offer RLS hides other drivers');
+select public.leva_command('decline',(select id from leva_test_ids where label='first'));
+select public.leva_command('ping');
+select pg_temp.check_true(not exists(select 1 from jsonb_array_elements(public.leva_snapshot()->'offers') o where o->>'id'=(select id::text from leva_test_ids where label='first')),'declined offer does not return to same account');
+select pg_temp.check_true(jsonb_array_length(public.leva_snapshot()->'rides')=0,'declining does not assign another driver to the account');
+select set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-000000000004',true);
+select pg_temp.check_true((select count(*) from jsonb_array_elements(public.leva_snapshot()->'offers') o where o->>'id'=(select id::text from leva_test_ids where label='first'))=1,'another driver still receives the same request');
+select public.leva_command('accept',(select id from leva_test_ids where label='first'));
+select pg_temp.check_true(public.leva_snapshot()->'rides'->0->>'pin' is null,'driver cannot read passenger PIN');
+select set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-000000000003',true);
+do $$begin begin perform public.leva_command('accept',(select id from leva_test_ids where label='first'));raise exception 'FAIL: second driver accept';exception when others then if sqlerrm like 'FAIL:%' then raise;end if;end;end$$;
+select pg_temp.check_true(not exists(select 1 from jsonb_array_elements(public.leva_snapshot()->'offers') o where o->>'id'=(select id::text from leva_test_ids where label='first')),'accepted offer disappears for another driver');
+select set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-000000000001',true);
+select pg_temp.check_true(public.leva_snapshot()->'rides'->0->>'status'='Aceita','passenger sees actual driver acceptance');
+select pg_temp.check_true(length(public.leva_snapshot()->'rides'->0->>'pin')=4,'passenger alone receives PIN');
+reset role;
+update auth.users set raw_user_meta_data=jsonb_set(raw_user_meta_data,'{full_name}','"Motorista B atualizado"') where id='a3000000-0000-4000-8000-000000000004';
+set local role authenticated;
+select pg_temp.check_true(public.leva_snapshot()->'rides'->0->>'driver_name'='Motorista B atualizado','passenger sees driver name edited in Auth without reenrollment');
+select set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-000000000004',true);
+select pg_temp.check_true(public.leva_snapshot()->'profile'->>'name'='Motorista B atualizado','own connected profile receives the updated name');
+select pg_temp.check_true(public.leva_snapshot()->'profile'->>'role'='driver','name sync preserves role');
+select pg_temp.check_true((public.leva_snapshot()->'profile'->>'online')::boolean,'name sync preserves shift');
+select set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-000000000001',true);
+
+select public.leva_command('message',(select id from leva_test_ids where label='first'),' {"text":"Estou no ponto de encontro fictício."}');
+do $$begin begin perform public.leva_command('move',(select id from leva_test_ids where label='first'));raise exception 'FAIL: passenger driving controls';exception when others then if sqlerrm like 'FAIL:%' then raise;end if;end;end$$;
+select set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-000000000004',true);
+select pg_temp.check_true(jsonb_array_length(public.leva_snapshot()->'messages')=1,'chat reaches the other account');
+do $$begin begin perform public.leva_command('start',(select id from leva_test_ids where label='first'),'{"pin":"0000"}');raise exception 'FAIL: early start';exception when others then if sqlerrm like 'FAIL:%' then raise;end if;end;end$$;
+select public.leva_command('move',(select id from leva_test_ids where label='first'));select public.leva_command('move',(select id from leva_test_ids where label='first'));
+do $$begin begin perform public.leva_command('start',(select id from leva_test_ids where label='first'),'{"pin":"0000"}');raise exception 'FAIL: wrong PIN';exception when others then if sqlerrm like 'FAIL:%' then raise;end if;end;end$$;
+-- Read PIN as the passenger, then enter it as the driver, just as two accounts would.
+select set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-000000000001',true);
+create temporary table leva_test_pin(pin text);
+alter table leva_test_pin enable row level security;
+create policy temp_test_pin on leva_test_pin for all to authenticated using(true) with check(true);
+insert into leva_test_pin select public.leva_snapshot()->'rides'->0->>'pin';
+select set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-000000000004',true);
+select public.leva_command('start',(select id from leva_test_ids where label='first'),jsonb_build_object('pin',(select pin from leva_test_pin)));
+do $$begin begin perform public.leva_command('finish',(select id from leva_test_ids where label='first'));raise exception 'FAIL: early finish';exception when others then if sqlerrm like 'FAIL:%' then raise;end if;end;end$$;
+select public.leva_command('move',(select id from leva_test_ids where label='first')) from generate_series(1,4);
+select public.leva_command('finish',(select id from leva_test_ids where label='first'));
+do $$begin begin perform public.leva_command('finish',(select id from leva_test_ids where label='first'));raise exception 'FAIL: duplicate finish';exception when others then if sqlerrm like 'FAIL:%' then raise;end if;end;end$$;
+select pg_temp.check_true((public.leva_snapshot()->'rides'->0->>'net')::numeric=10.2,'own completed earnings match fare without fee');
+select pg_temp.check_true((public.leva_snapshot()->'finance'->>'net')::numeric=10.2,'server ledger uses all completed trips');
+select public.leva_command('withdraw');
+select pg_temp.check_true((public.leva_snapshot()->'finance'->>'withdrawn')::numeric=10.2,'server ledger includes own repayments');
+do $$begin begin perform public.leva_command('withdraw');raise exception 'FAIL: duplicate withdrawal';exception when others then if sqlerrm like 'FAIL:%' then raise;end if;end;end$$;
+select pg_temp.check_true((public.leva_snapshot()->'withdrawals'->0->>'amount')::numeric=10.2,'withdrawal has no duplicate credit');
+select set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-000000000003',true);
+select pg_temp.check_true(jsonb_array_length(public.leva_snapshot()->'rides')=0,'another driver cannot see or inherit completed earnings');
+select pg_temp.check_true(jsonb_array_length(public.leva_snapshot()->'withdrawals')=0,'another driver cannot see withdrawals');
+select set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-000000000001',true);
+do $$begin begin perform public.leva_command('request',null,'{"route":1,"payment":"Dinheiro","cash":1}');raise exception 'FAIL: cash below total';exception when others then if sqlerrm like 'FAIL:%' then raise;end if;end;end$$;
+insert into leva_test_ids values('cash',public.leva_command('request',null,'{"route":1,"payment":"Dinheiro","cash":20}'));
+update leva_test_pin set pin=(select value->>'pin' from jsonb_array_elements(public.leva_snapshot()->'rides') where value->>'id'=(select id::text from leva_test_ids where label='cash')) where pin is not null;
+select set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-000000000004',true);
+select public.leva_command('accept',(select id from leva_test_ids where label='cash'));
+select public.leva_command('move',(select id from leva_test_ids where label='cash')) from generate_series(1,2);
+select public.leva_command('start',(select id from leva_test_ids where label='cash'),jsonb_build_object('pin',(select pin from leva_test_pin)));
+select public.leva_command('move',(select id from leva_test_ids where label='cash')) from generate_series(1,4);
+select public.leva_command('finish',(select id from leva_test_ids where label='cash'));
+select pg_temp.check_true((public.leva_snapshot()->'finance'->>'net')::numeric-(public.leva_snapshot()->'finance'->>'cash')::numeric-(public.leva_snapshot()->'finance'->>'withdrawn')::numeric=-1,'cash already received is deducted from repayment balance');
+do $$begin begin perform public.leva_command('withdraw');raise exception 'FAIL: withdraw money already received as cash';exception when others then if sqlerrm like 'FAIL:%' then raise;end if;end;end$$;
+select set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-000000000006',true);
+do $$begin begin perform public.leva_command('request',null,'{"route":0,"payment":"Pix"}');raise exception 'FAIL: partner passenger controls';exception when others then if sqlerrm like 'FAIL:%' then raise;end if;end;end$$;
+reset role;
+-- Changing user-editable metadata does not grant a different stored role.
+update auth.users set raw_user_meta_data='{"role":"Motorista"}' where id='a3000000-0000-4000-8000-000000000006';
+set local role authenticated;
+select public.leva_join();
+select pg_temp.check_true(public.leva_snapshot()->'profile'->>'role'='partner','database role cannot be elevated by metadata changes');
+reset role;
+rollback;
+select 'PASS: isolamento por conta, recusa e encaminhamento, aceite exclusivo, PIN, chat, etapas, ganhos e repasse. Dados de teste revertidos.' as resultado;

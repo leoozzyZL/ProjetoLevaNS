@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { readFile } from 'node:fs/promises';
 import ts from 'typescript';
 const compiled = ts.transpileModule(await readFile(new URL('./demoScenario.ts', import.meta.url), 'utf8'), { compilerOptions: { target: ts.ScriptTarget.ES2020, module: ts.ModuleKind.ESNext } }).outputText;
-const { initialScenario, transition, quote, ledger, candidates, transitionForRole, demoRoleForAccount, driverOfferBlockers } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
+const { initialScenario, transition, quote, ledger, candidates, transitionForRole, demoRoleForAccount, driverOfferBlockers, routes, driverForAccount, normalizeDriverScenario } = await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
 const choice = { route: 0, category: 'Essencial', women: false, payment: 'Pix', cash: 0, coupon: false };
 const action = (s, a) => transition(s, a, '2026-11-27T12:00:00Z');
 function ready() { let s = initialScenario(); for (const a of [{ type: 'documents' }, { type: 'approve', approved: true }, { type: 'selfie' }, { type: 'online' }, { type: 'verify' }]) s = action(s, a).state; return s; }
@@ -74,20 +74,44 @@ test('driver receives the fictional passenger PIN after arrival and support only
  assert.equal(transitionForRole(s, 'passenger', { type: 'simulate-support', id: 'private-ticket' }).state.tickets[0].status, 'Resolvido');
 });
 
-test('last compatible refusal ends the request and a new request can be received without earnings', () => {
- let s = request(ready());
- for (let i = 0; i < 3; i++) { const r = transitionForRole(s, 'driver', { type: 'decline' }); assert.notEqual(r.error, true); s = r.state; }
- assert.equal(s.trips[0].status, 'Cancelada'); assert.equal(s.trips[0].paid, false); assert.equal(ledger(s).net, 0);
- const r = transitionForRole(s, 'driver', { type: 'receive', choice, id: 'new-request', pin: '1234' });
- assert.notEqual(r.error, true); assert.equal(r.state.current, 'new-request'); assert.equal(r.state.trips.length, 2); assert.equal(candidates(r.state,r.state.trips[0]).length, 3);
+test('declining removes the offer, keeps the account driver and allows only a new request', () => {
+ let s = transitionForRole(ready(), 'driver', { type: 'receive', choice, id: 'first-offer', pin: '1234' }).state;
+ const operator = driverForAccount(s).id;
+ const refused = transitionForRole(s, 'driver', { type: 'decline' });
+ assert.notEqual(refused.error, true); s = refused.state;
+ assert.equal(s.current, null); assert.equal(s.trips[0].status, 'Recusada');
+ assert.equal(s.trips[0].assigned, null); assert.equal(s.trips[0].offeredTo, operator);
+ assert.equal(s.trips[0].paid, false); assert.equal(ledger(s).net, 0);
+ assert.equal(s.online, true); assert.equal(driverForAccount(s).id, operator);
+ assert.equal(transitionForRole(s, 'driver', { type: 'accept' }).error, true);
+ assert.equal(transitionForRole(s, 'driver', { type: 'decline' }).error, true);
+ s = normalizeDriverScenario(JSON.parse(JSON.stringify(s)));
+ assert.equal(s.current, null); assert.equal(driverForAccount(s).id, operator);
+ const received = transitionForRole(s, 'driver', { type: 'receive', choice: { ...choice, route: 1 }, id: 'new-request', pin: '5678' });
+ assert.notEqual(received.error, true); s = received.state;
+ assert.equal(s.current, 'new-request'); assert.equal(s.trips.length, 2);
+ assert.equal(s.trips.find(t => t.id === 'first-offer').status, 'Recusada');
+ assert.equal(s.trips[0].route, 1); assert.equal(s.trips[0].offeredTo, operator);
+ s = transitionForRole(s, 'driver', { type: 'accept' }).state;
+ assert.equal(s.trips[0].assigned, operator);
 });
-test('legacy stuck requests recover and filter mismatch cannot bypass an active request', () => {
+test('refusals never switch the driver ledger or allow withdrawing another driver balance', () => {
+ let s = normalizeDriverScenario(complete(request(ready())));
+ const before = ledger(s, s.operatorId);
+ s = transitionForRole(s, 'driver', { type: 'receive', choice, id: 'next-offer', pin: '1234' }).state;
+ s = transitionForRole(s, 'driver', { type: 'decline' }).state;
+ assert.equal(s.operatorId, 'ana'); assert.deepEqual(ledger(s, s.operatorId), before);
+ assert.equal(transitionForRole(s, 'driver', { type: 'withdraw', driver: 'carlos' }).error, true);
+ s = transitionForRole(s, 'driver', { type: 'withdraw', driver: 'ana' }).state;
+ assert.equal(ledger(s, 'ana').balance, 0);
+});
+test('legacy stuck requests recover and incompatible unaccepted requests can be replaced', () => {
  let s = request(ready()); s = { ...s, trips: s.trips.map(t => ({ ...t, declined: ['ana','carlos','bia'] })) };
  const recovered = transitionForRole(s, 'driver', { type: 'receive', choice, id: 'recovered', pin: '1234' });
- assert.notEqual(recovered.error, true); assert.equal(recovered.state.current, 'recovered'); assert.equal(recovered.state.trips.find(t => t.id === 'trip-1').status, 'Cancelada');
+ assert.notEqual(recovered.error, true); assert.equal(recovered.state.current, 'recovered'); assert.equal(recovered.state.trips.find(t => t.id === 'trip-1').status, 'Recusada');
  s = action(request(ready()), { type: 'destination', value: 'Lagoa Nova' }).state;
  assert.match(driverOfferBlockers(s,s.trips[0]).join(' '), /Lagoa Nova.*Tirol/);
- const same = transitionForRole(s, 'driver', { type: 'receive', choice, id: 'duplicate', pin: '1234' }); assert.equal(same.state.current, 'trip-1');
+ const same = transitionForRole(s, 'driver', { type: 'receive', choice, id: 'compatible', pin: '1234' }); assert.equal(same.state.current, 'compatible'); assert.equal(same.state.trips[0].zone, 'Lagoa Nova'); assert.equal(same.state.trips.find(t => t.id === 'trip-1').status, 'Cancelada'); s = same.state;
  s = transitionForRole(s, 'driver', { type: 'destination', value: 'Qualquer destino' }).state;
  assert.equal(driverOfferBlockers(s,s.trips[0]).length, 0); assert.notEqual(transitionForRole(s, 'driver', { type: 'accept' }).error, true);
 });
@@ -97,4 +121,43 @@ test('documents, analysis result, selfie and availability complete in one driver
  assert.equal(s.documents,'Aprovado'); assert.equal(s.selfie,true); assert.equal(s.online,true);
  s=transitionForRole(s,'driver',{type:'receive',choice,id:'driver-only',pin:'1234'}).state; assert.deepEqual(driverOfferBlockers(s,s.trips[0]),[]);
  s=action(s,{type:'cancel'}).state; assert.equal(ledger(s).net,0);
+});
+
+test('driver receives a route matching each destination filter, with matching prices', () => {
+ for (const [index, route] of routes.entries()) {
+  const filtered = action(ready(), {type:'destination',value:route.zone}).state;
+  const result = transitionForRole(filtered,'driver',{type:'receive',choice,id:'filter-'+index,pin:'1234'});
+  assert.notEqual(result.error,true,result.message);
+  const trip = result.state.trips[0];
+  assert.equal(trip.route,index); assert.equal(trip.origin,route.origin); assert.equal(trip.destination,route.destination);
+  assert.deepEqual(trip.quote,quote(filtered.config,{...choice,route:index}));
+  assert.deepEqual(driverOfferBlockers(result.state,trip),[]);
+ }
+});
+test('changing a filter replaces only the pending request and never pays the old request', () => {
+ let s=transitionForRole(ready(),'driver',{type:'receive',choice,id:'old',pin:'1234'}).state;
+ s=transitionForRole(s,'driver',{type:'destination',value:'Praias urbanas'}).state;
+ const replacement=transitionForRole(s,'driver',{type:'receive',choice,id:'beach',pin:'5678'});
+ assert.notEqual(replacement.error,true);
+ assert.equal(replacement.state.trips[0].destination,'Praia do Meio, Natal/RN');
+ assert.equal(replacement.state.trips.find(t=>t.id==='old').status,'Cancelada');
+ assert.equal(replacement.state.trips.filter(t=>['Solicitada','Aceita','Em andamento'].includes(t.status)).length,1);
+ assert.equal(ledger(replacement.state).net,0);
+ const repeated=transitionForRole(replacement.state,'driver',{type:'receive',choice,id:'duplicate',pin:'5678'});
+ assert.equal(repeated.state.current,'beach'); assert.equal(repeated.state.trips.length,2);
+});
+test('accepted trips retain route and price when the driver changes the next destination filter', () => {
+ let s=transitionForRole(ready(),'driver',{type:'receive',choice,id:'accepted',pin:'1234'}).state;
+ s=transitionForRole(s,'driver',{type:'accept'}).state;
+ const original=s.trips[0];
+ s=transitionForRole(s,'driver',{type:'destination',value:'Praias urbanas'}).state;
+ const attempted=transitionForRole(s,'driver',{type:'receive',choice,id:'must-not-replace',pin:'5678'});
+ assert.equal(attempted.error,true); assert.deepEqual(attempted.state.trips[0],original);
+ assert.equal(attempted.state.current,'accepted');
+});
+test('invalid replacement data cannot cancel an existing pending request', () => {
+ let s=transitionForRole(ready(),'driver',{type:'receive',choice,id:'original',pin:'1234'}).state;
+ s=transitionForRole(s,'driver',{type:'destination',value:'Praias urbanas'}).state;
+ const result=transitionForRole(s,'driver',{type:'receive',choice,id:'invalid',pin:'bad'});
+ assert.equal(result.error,true); assert.equal(result.state.trips[0].status,'Solicitada'); assert.equal(result.state.current,'original');
 });

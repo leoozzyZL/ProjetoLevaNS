@@ -1,0 +1,6 @@
+import {test} from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import ts from 'typescript';
+const code=ts.transpileModule(await readFile(new URL('./benefitSearch.ts',import.meta.url),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.ESNext}}).outputText;
+const {filterBenefits}=await import(`data:text/javascript;base64,${Buffer.from(code).toString('base64')}`);
+const offers=[{title:'Revisão do carro',business:'Oficina do João',category:'Veículos',benefit:'10% em manutenção'},{title:'Almoço',business:'Café da comunidade',category:'Alimentação',benefit:'Desconto no almoço'}];
+test('finds offers across fields ignoring accents and case and combining terms',()=>{assert.deepEqual(filterBenefits(offers,' JOAO revisao ','all'),[offers[0]]);assert.deepEqual(filterBenefits(offers,'ALIMENTACAO','all'),[offers[1]]);assert.deepEqual(filterBenefits(offers,'inexistente','all'),[]);});
+test('category and text apply together without mutating the source',()=>{assert.equal(filterBenefits(offers,'','all').length,2);assert.deepEqual(filterBenefits(offers,'oficina','Alimentação'),[]);assert.deepEqual(filterBenefits(offers,'cafe','Alimentação'),[offers[1]]);assert.equal(offers.length,2);});

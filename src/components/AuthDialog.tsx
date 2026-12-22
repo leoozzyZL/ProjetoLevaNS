@@ -1,6 +1,10 @@
-import { FormEvent, useEffect, useState } from "react";
+import {sessionError} from '../lib/formValidation';
+import { FormEvent, useEffect, useState, useId } from "react";
 import "./AuthExtras.css";
-import OperationalDemo from "./OperationalDemo";
+import { useModal } from "../hooks/useModal";
+import {lazy, Suspense} from "react";
+const demo = import.meta.env.MODE === "demo";
+const OperationalDemo = import.meta.env.MODE === "demo" ? lazy(() => import("./OperationalDemo")) : null;
 import type { User } from "@supabase/supabase-js";
 import { isAuthConfigured, supabase } from "../lib/supabase";
 
@@ -81,6 +85,7 @@ function ProfileFields({ role, organization, onRoleChange, onOrganizationChange,
 }
 
 type AuthDialogProps = {
+  allowSignup?: boolean;
   open: boolean;
   initialDemo?: boolean;
   initialMode: AuthMode;
@@ -105,13 +110,14 @@ function PasswordInput({
   minLength?: number;
 }) {
   const [visible, setVisible] = useState(false);
+  const id = useId();
 
   return (
-    <label className="auth-field">
-      <span>{label}</span>
+    <div className="auth-field">
+      <label htmlFor={id}>{label}</label>
       <span className="auth-password-wrap">
         <input
-          aria-label={label}
+          id={id}
           type={visible ? "text" : "password"}
           value={value}
           onChange={(event) => onChange(event.target.value)}
@@ -119,15 +125,16 @@ function PasswordInput({
           minLength={minLength}
           required
         />
-        <button type="button" aria-pressed={visible} onClick={() => setVisible(!visible)}>
+        <button type="button" aria-label={`${visible ? "Ocultar" : "Mostrar"}: ${label}`} aria-pressed={visible} onClick={() => setVisible(!visible)}>
           {visible ? "Ocultar" : "Mostrar"}
         </button>
       </span>
-    </label>
+    </div>
   );
 }
 
 function errorMessage(error: unknown) {
+  const expired=sessionError(error);if(expired)return expired;
   const message = error instanceof Error ? error.message : "";
   const normalized = message.toLocaleLowerCase("pt-BR");
 
@@ -151,6 +158,7 @@ function errorMessage(error: unknown) {
 
 export default function AuthDialog({
   open,
+  allowSignup = demo,
   initialDemo = false,
   initialMode,
   initialRole,
@@ -198,14 +206,10 @@ export default function AuthDialog({
     }
   }, [initialMode, initialRole, initialDemo, user?.id, open]);
 
+  const dialog = useModal(open, onClose, `${mode}:${demoOpen}:${editingProfile}`);
   useEffect(() => {
-    if (!open) return;
-    function closeOnEscape(event: KeyboardEvent) {
-      if (event.key === "Escape") onClose();
-    }
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [onClose, open]);
+    if (open && error) dialog.current?.querySelector<HTMLElement>('[role="alert"]')?.focus();
+  }, [open, error]);
 
   useEffect(() => {
     if (!open || resendWait <= 0) return;
@@ -260,6 +264,7 @@ export default function AuthDialog({
     setBusy(true);
     try {
       if (mode === "signup") {
+        if (!allowSignup) return;
         const interests = pendingInterest ? [pendingInterest] : [];
         const { data, error: signupError } = await supabase.auth.signUp({
           email: email.trim().toLowerCase(),
@@ -370,7 +375,7 @@ export default function AuthDialog({
     if (busy) return;
     if (!supabase) return;
     setBusy(true);
-    const { error: signOutError } = await supabase.auth.signOut();
+    const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
     setBusy(false);
     if (signOutError) {
       setError("Não foi possível sair agora. Tente novamente.");
@@ -388,18 +393,20 @@ export default function AuthDialog({
   const accountOrganization = savedProfile?.organization ?? (typeof user?.user_metadata?.organization_name === "string" ? user.user_metadata.organization_name : "");
 
   return (
-    <div
+    <dialog
+      ref={dialog}
+      aria-labelledby="auth-title"
       className="auth-backdrop"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}
     >
-      <section className="auth-dialog" role="dialog" aria-modal="true" aria-labelledby="auth-title">
+      <section className="auth-dialog">
         <button className="auth-close" type="button" onClick={onClose} aria-label="Fechar janela">
           ×
         </button>
 
-        {demoOpen && user ? <OperationalDemo key={`${user.id}:${accountRole}`} scope={user.id} initialRole={accountRole} onBack={() => setDemoOpen(false)} /> : mode === "account" && !user ? (
+        {OperationalDemo && demoOpen && user ? <Suspense fallback={<p role="status">Abrindo painel…</p>}><OperationalDemo key={`${user.id}:${accountRole}`} scope={user.id} initialRole={accountRole} onBack={() => setDemoOpen(false)} /></Suspense> : mode === "account" && !user ? (
           <>
             <span className="auth-kicker">LEVA NÓS</span>
             <h2 id="auth-title">Abrindo sua conta</h2>
@@ -412,14 +419,16 @@ export default function AuthDialog({
             <p className="auth-intro">
               Seu perfil: {profileOptions[accountRole].label}.
             </p>
-            <div className="auth-account-card"><span className="auth-avatar" aria-hidden="true">{String(accountName).trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase()}</span><div><strong>{accountName}</strong><span>{user.email}</span><small>{user.email_confirmed_at ? "E-mail confirmado" : "Confirmação de e-mail pendente"}</small></div></div>
+            <section className="account-section" aria-labelledby="account-details-title"><h3 id="account-details-title">Seus dados</h3><div className="auth-account-card"><span className="auth-avatar" aria-hidden="true">{String(accountName).trim().split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase()}</span><div><strong>{accountName}</strong><span>{user.email}</span><small>{user.email_confirmed_at ? "E-mail confirmado" : "Confirmação de e-mail pendente"}</small></div></div>
             <p className="auth-muted"><strong>Telefone:</strong> {accountPhone ? formatPhone(accountPhone) : "Não informado"}</p>
             <p className="auth-muted">{profileOptions[accountRole].welcome}</p>
             {representsOrganization(accountRole) && accountOrganization && (
               <p className="auth-muted"><strong>{accountRole === "Universidade" ? "Instituição" : "Negócio"}:</strong> {accountOrganization}</p>
             )}
+            </section>
+            <section className="account-section" aria-label="Editar dados pessoais">
             {editingProfile ? (
-              <form className="auth-form" onSubmit={saveProfile}>
+              <form className="auth-form" aria-busy={busy} aria-describedby={error ? "auth-error" : undefined} onSubmit={saveProfile}>
                 <label className="auth-field"><span>Nome</span><input autoComplete="name" value={fullName} onChange={event => setFullName(event.target.value)} minLength={2} maxLength={100} required disabled={busy}/></label>
                 <PhoneField value={phone} onChange={setPhone} disabled={busy}/>
                 <label className="auth-field"><span>E-mail de acesso</span><input type="email" value={user.email || ""} readOnly disabled/><small className="auth-contact-help">Seu e-mail de acesso é mantido nesta edição.</small></label>
@@ -432,14 +441,17 @@ export default function AuthDialog({
                 setFullName(String(accountName)); setPhone(formatPhone(accountPhone)); setRole(accountRole); setOrganization(accountOrganization); setEditingProfile(true); setError(""); setNotice("");
               }}>Editar meus dados</button>
             )}
+            </section>
             {notice && (
               <p className="auth-message success" role="status">
                 {notice}
               </p>
             )}
+            {demo && <>
+            <section className="account-section account-workspace" aria-labelledby="account-workspace-title"><h3 id="account-workspace-title">{accountRole === "Universidade" ? "Seu espaço institucional" : "Seu painel"}</h3><p>{accountRole === "Motorista" ? "Prepare seu turno, acompanhe pedidos e consulte seus ganhos fictícios." : accountRole === "Parceiro local" ? "Cadastre ofertas e gerencie os benefícios do seu negócio." : accountRole === "Universidade" ? "Consulte o espaço da sua instituição e os interesses registrados no projeto." : "Planeje seu trajeto e acompanhe sua viagem fictícia."}</p><button className="primary full" type="button" onClick={() => setDemoOpen(true)}>{accountRole === "Motorista" ? "Abrir painel de motorista" : accountRole === "Parceiro local" ? "Gerenciar minhas ofertas" : accountRole === "Universidade" ? "Abrir espaço institucional" : "Abrir minha viagem"}</button></section>
+            <section className="account-section" aria-labelledby="account-interests-title"><h3 id="account-interests-title">Seus interesses</h3>
             {interests.length > 0 ? (
               <div className="account-interests">
-                <strong>Seus interesses</strong>
                 <ul>
                   {interests.map((interest) => (
                     <li key={interest}>{interest}</li>
@@ -449,11 +461,14 @@ export default function AuthDialog({
             ) : (
               <p className="auth-muted">Os interesses que você registrar aparecerão aqui.</p>
             )}
+            </section>
+            </>}
             {error && (
-              <p className="auth-message error" role="alert">
+              <p id="auth-error" className="auth-message error" role="alert" tabIndex={-1}>
                 {error}
               </p>
             )}
+            <section className="account-section" aria-labelledby="account-security-title"><h3 id="account-security-title">Acesso e segurança</h3><p>Solicite um link de recuperação por e-mail ou encerre sua sessão nesta aba.</p>
             <button
               className="auth-secondary full"
               type="button"
@@ -468,7 +483,7 @@ export default function AuthDialog({
               onClick={signOut}
             >
               {busy ? "Saindo…" : "Sair da conta"}
-            </button>
+            </button></section>
           </>
         ) : mode === "signup" ? (
           <>
@@ -482,7 +497,7 @@ export default function AuthDialog({
                 Vamos salvar também: <strong>{pendingInterest}</strong>
               </p>
             )}
-            <form className="auth-form" onSubmit={submit}>
+            <form className="auth-form" aria-busy={busy} aria-describedby={error ? "auth-error" : undefined} onSubmit={submit}>
               <label className="auth-field">
                 <span>Nome</span>
                 <input
@@ -504,7 +519,7 @@ export default function AuthDialog({
                   required
                 />
               </label>
-              <PhoneField value={phone} onChange={setPhone} disabled={busy}/>
+              {demo && <PhoneField value={phone} onChange={setPhone} disabled={busy}/>}
               <ProfileFields role={role} organization={organization} onRoleChange={setRole} onOrganizationChange={setOrganization} disabled={busy} />
               <PasswordInput
                 label="Senha (mínimo 8 caracteres)"
@@ -522,7 +537,7 @@ export default function AuthDialog({
               />
               <PasswordGuide value={password} confirmation={passwordConfirm}/>
               {error && (
-                <p className="auth-message error" role="alert">
+                <p id="auth-error" className="auth-message error" role="alert" tabIndex={-1}>
                   {error}
                 </p>
               )}
@@ -536,7 +551,7 @@ export default function AuthDialog({
                   Defina a URL e a chave pública do Supabase no ambiente do site para ativar contas.
                 </p>
               )}
-              <p className="auth-muted" style={{ margin: 0 }}>Cadastro gratuito para registrar seu interesse. Não contrata assinatura nem confirma participação no piloto.</p>
+              <p className="auth-muted" style={{ margin: 0 }}>{demo ? "Cadastro gratuito para registrar seu interesse. Não contrata assinatura nem confirma participação no piloto." : "Usamos seus dados para criar e autenticar a conta pelo Supabase. Você decide depois se quer receber o aviso de lançamento."}</p>
               <button className="primary full" type="submit" disabled={busy || !isAuthConfigured}>
                 {busy ? "Criando conta…" : "Criar conta"}
               </button>
@@ -555,7 +570,7 @@ export default function AuthDialog({
             <p className="auth-intro">
               Informe o e-mail da sua conta. Vamos enviar um link para criar uma nova senha.
             </p>
-            <form className="auth-form" onSubmit={submit}>
+            <form className="auth-form" aria-busy={busy} aria-describedby={error ? "auth-error" : undefined} onSubmit={submit}>
               <label className="auth-field">
                 <span>E-mail</span>
                 <input
@@ -567,7 +582,7 @@ export default function AuthDialog({
                 />
               </label>
               {error && (
-                <p className="auth-message error" role="alert">
+                <p id="auth-error" className="auth-message error" role="alert" tabIndex={-1}>
                   {error}
                 </p>
               )}
@@ -596,7 +611,7 @@ export default function AuthDialog({
             <span className="auth-kicker">ACESSO À CONTA</span>
             <h2 id="auth-title">Crie uma nova senha</h2>
             <p className="auth-intro">Escolha uma senha com pelo menos 8 caracteres.</p>
-            <form className="auth-form" onSubmit={submit}>
+            <form className="auth-form" aria-busy={busy} aria-describedby={error ? "auth-error" : undefined} onSubmit={submit}>
               <PasswordInput
                 label="Nova senha"
                 value={password}
@@ -613,7 +628,7 @@ export default function AuthDialog({
               />
               <PasswordGuide value={password} confirmation={passwordConfirm}/>
               {error && (
-                <p className="auth-message error" role="alert">
+                <p id="auth-error" className="auth-message error" role="alert" tabIndex={-1}>
                   {error}
                 </p>
               )}
@@ -632,7 +647,7 @@ export default function AuthDialog({
             <span className="auth-kicker">BEM-VINDO DE VOLTA</span>
             <h2 id="auth-title">Acesse sua conta</h2>
             <p className="auth-intro">{initialDemo ? "Entre ou crie sua conta para acessar os simuladores da demonstração." : "Entre para acompanhar seus dados, interesses e simular viagens na Leva Nós."}</p>
-            <form className="auth-form" onSubmit={submit}>
+            <form className="auth-form" aria-busy={busy} aria-describedby={error ? "auth-error" : undefined} onSubmit={submit}>
               <label className="auth-field">
                 <span>E-mail</span>
                 <input
@@ -655,7 +670,7 @@ export default function AuthDialog({
                 </button>
               </div>
               {error && (
-                <p className="auth-message error" role="alert">
+                <p id="auth-error" className="auth-message error" role="alert" tabIndex={-1}>
                   {error}
                 </p>
               )}
@@ -677,15 +692,15 @@ export default function AuthDialog({
               <button className="auth-text-button" type="button" aria-expanded={confirmHelp} onClick={() => setConfirmHelp(value => !value)}>Não recebeu o e-mail de confirmação?</button>
               {confirmHelp && <div><p>Preencha seu e-mail no campo acima. Confira o spam ou solicite outro link, sem precisar informar a senha.</p><button className="auth-secondary full" type="button" disabled={busy || resendWait > 0 || !isAuthConfigured} onClick={resendConfirmation}>{resendWait > 0 ? `Reenviar em ${resendWait}s` : busy ? "Enviando…" : "Reenviar confirmação"}</button></div>}
             </div>
-            <p className="auth-switch">
+            {allowSignup && <p className="auth-switch">
               Ainda não tem conta?{" "}
               <button type="button" onClick={() => changeMode("signup")}>
                 Cadastre-se
               </button>
-            </p>
+            </p>}
           </>
         )}
       </section>
-    </div>
+    </dialog>
   );
 }

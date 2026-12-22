@@ -14,3 +14,13 @@ Use somente a chave pública `anon`/`publishable` no cliente. Nunca coloque `ser
 O cadastro guarda nome, perfil e interesses nos metadados da conta. O link de recuperação volta para `/?auth=update-password`. O Supabase precisa permitir esse destino e ter um serviço de e-mail habilitado; para uso público, configure SMTP próprio, pois o envio padrão tem limite baixo.
 
 Referências: [Configuração de URLs de redirecionamento](https://supabase.com/docs/guides/auth/redirect-urls) e [Autenticação por senha e recuperação](https://supabase.com/docs/guides/auth/passwords).
+
+
+## Demonstração entre contas
+
+Pedidos, chat e atualizações entre passageiro e motorista usam as tabelas e funções descritas em [CONNECTED_DEMO.md](./CONNECTED_DEMO.md). O projeto atual já recebeu a migração. O teste individual e a gestão de ofertas dos parceiros continuam separados, com dados locais.
+
+
+## Sessões independentes por aba
+
+O cliente usa `sessionStorage` e um canal de autenticação exclusivo por página. Isso permite uma conta de motorista e outra de passageiro em abas do mesmo navegador. Recarregar preserva o login da aba; sair afeta somente sua sessão. A primeira atualização migra o login compartilhado antigo para a aba aberta e remove a cópia antiga do `localStorage`. Recarregue todas as abas antigas após publicar a alteração. Fechar uma aba encerra a persistência local, mas não remove a conta ou os dados no Supabase.

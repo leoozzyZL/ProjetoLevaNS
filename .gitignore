@@ -16,3 +16,8 @@ logs/
 /.figma/
 /.plugins/
 /.opencode-skills/
+
+# Local dependency link in the desktop project workspace
+/node_modules
+/dist-demo/
+/entregas/

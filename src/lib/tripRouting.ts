@@ -32,7 +32,7 @@ function normalizePlaceName(value = "") {
     .toLocaleLowerCase("pt-BR");
 }
 
-async function geocodePlace(query: string, bias?: PlaceCoordinates): Promise<GeocodedPlace> {
+async function geocodePlace(query: string, bias?: PlaceCoordinates, signal?: AbortSignal): Promise<GeocodedPlace> {
   const url = new URL("https://photon.komoot.io/api/");
   url.searchParams.set("q", query.trim());
   url.searchParams.set("limit", "5");
@@ -43,7 +43,7 @@ async function geocodePlace(query: string, bias?: PlaceCoordinates): Promise<Geo
   url.searchParams.set("lon", String(bias?.lon ?? NATAL_CENTER.lon));
   url.searchParams.set("location_bias_scale", "0.1");
 
-  const response = await fetch(url, { signal: AbortSignal.timeout(20000) });
+  const response = await fetch(url, { signal: signal ?? AbortSignal.timeout(20000) });
   if (!response.ok) throw new Error("Não foi possível localizar esse endereço.");
 
   const data = (await response.json()) as {
@@ -90,9 +90,9 @@ async function geocodePlace(query: string, bias?: PlaceCoordinates): Promise<Geo
 
   return { label, lon: coordinates[0], lat: coordinates[1] };
 }
-export async function estimateTrip(origin: string, destination: string): Promise<TripEstimate> {
-  const originPlace = await geocodePlace(origin);
-  const destinationPlace = await geocodePlace(destination, originPlace);
+export async function estimateTrip(origin: string, destination: string, signal?: AbortSignal): Promise<TripEstimate> {
+  const originPlace = await geocodePlace(origin, undefined, signal);
+  const destinationPlace = await geocodePlace(destination, originPlace, signal);
   const routeUrl = new URL(
     "https://router.project-osrm.org/route/v1/driving/" +
       originPlace.lon + "," + originPlace.lat + ";" + destinationPlace.lon + "," + destinationPlace.lat,
@@ -100,7 +100,7 @@ export async function estimateTrip(origin: string, destination: string): Promise
   routeUrl.searchParams.set("overview", "simplified");
   routeUrl.searchParams.set("geometries", "geojson");
 
-  const response = await fetch(routeUrl, { signal: AbortSignal.timeout(20000) });
+  const response = await fetch(routeUrl, { signal: signal ?? AbortSignal.timeout(20000) });
   if (!response.ok) throw new Error("Não foi possível calcular essa rota agora.");
 
   const data = (await response.json()) as {
@@ -134,7 +134,7 @@ export function getMapRoute(origin: string, destination: string) {
   const key = JSON.stringify([origin, destination]);
   let pending = routeCache.get(key);
   if (!pending) {
-    pending = estimateTrip(origin, destination).catch(error => { routeCache.delete(key); throw error; });
+    pending = estimateTrip(origin, destination, AbortSignal.timeout(15000)).catch(error => { routeCache.delete(key); throw error; });
     if (routeCache.size >= 20) routeCache.delete(routeCache.keys().next().value!);
     routeCache.set(key, pending);
   }

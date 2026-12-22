@@ -6,20 +6,38 @@ export const routes = [
   { origin: 'Praça Cívica, Petrópolis, Natal/RN', destination: 'Praia do Meio, Natal/RN', km: 2, minutes: 7, meeting: 'Lateral da Praça Cívica · ponto de encontro ilustrativo', zone: 'Praias urbanas' },
   { origin: 'Via Direta, Lagoa Nova, Natal/RN', destination: 'Arena das Dunas, Lagoa Nova, Natal/RN', km: 3.1, minutes: 9, meeting: 'Entrada principal do Via Direta · ponto de encontro ilustrativo', zone: 'Lagoa Nova' },
 ];
+// Driver filters select a destination zone; passenger choices keep their selected route.
+export function routeForDestination(destination: string, fallback = 0) {
+  return destination === 'Qualquer destino' ? fallback : routes.findIndex(route => route.zone === destination);
+}
 export const categories = { Essencial: 1, 'Mais espaço': 1.3, Pet: 1.15, 'Entrega leve': 1.1 };
 export type Role = 'passenger' | 'driver';
-export type Status = 'Solicitada' | 'Aceita' | 'Em andamento' | 'Concluída' | 'Cancelada';
+export type Status = 'Solicitada' | 'Aceita' | 'Em andamento' | 'Concluída' | 'Cancelada' | 'Recusada';
 export type Config = { perKm: number; fee: number; rate: number; demand: 'normal' | 'alta' | 'pico'; coupon: boolean };
 export type Choice = { route: number; category: keyof typeof categories; women: boolean; payment: string; cash: number; coupon: boolean };
 export type Quote = { fare: number; fee: number; discount: number; total: number; commission: number; net: number; rate: number; dynamic: number; base: number };
-export type Trip = { id: string; route: number; origin: string; destination: string; km: number; minutes: number; meeting: string; zone: string; category: string; women: boolean; payment: string; cash: number; quote: Quote; pin: string; status: Status; assigned: string | null; declined: string[]; progress: number; pickup: number; paid: boolean; chat: { role: Role; text: string; at: string }[]; ratings: Partial<Record<Role, { stars: number; tags: string[] }>>; events: { at: string; text: string }[] };
+export type Trip = { id: string; route: number; origin: string; destination: string; km: number; minutes: number; meeting: string; zone: string; category: string; women: boolean; payment: string; cash: number; quote: Quote; pin: string; status: Status; assigned: string | null; offeredTo?: string; declined: string[]; progress: number; pickup: number; paid: boolean; chat: { role: Role; text: string; at: string }[]; ratings: Partial<Record<Role, { stars: number; tags: string[] }>>; events: { at: string; text: string }[] };
 export type Ticket = { id: string; role: Role; reason: string; text: string; status: 'Aberto' | 'Em atendimento' | 'Resolvido'; reply: string; trip: string | null };
-export type Scenario = { version: 3; trips: Trip[]; current: string | null; config: Config; passengerVerified: boolean; documents: 'Pendente' | 'Em análise' | 'Aprovado' | 'Rejeitado'; selfie: boolean; online: boolean; destination: string; withdrawals: { id: string; amount: number; driver: string }[]; tickets: Ticket[]; alerts: { id: string; trip: string; text: string; resolved: boolean }[]; audit: { at: string; text: string }[]; shared: string | null };
+export type Scenario = { version: 3; operatorId?: string; trips: Trip[]; current: string | null; config: Config; passengerVerified: boolean; documents: 'Pendente' | 'Em análise' | 'Aprovado' | 'Rejeitado'; selfie: boolean; online: boolean; destination: string; withdrawals: { id: string; amount: number; driver: string }[]; tickets: Ticket[]; alerts: { id: string; trip: string; text: string; resolved: boolean }[]; audit: { at: string; text: string }[]; shared: string | null };
 export const drivers = [
   { id: 'ana', name: 'Ana · condutora fictícia', woman: true, pickup: .7, zone: 'Tirol', plate: 'DEMO-001', car: 'Sedã azul · 4 lugares', rating: '4,9' },
   { id: 'carlos', name: 'Carlos · condutor fictício', woman: false, pickup: 1.2, zone: 'Lagoa Nova', plate: 'DEMO-002', car: 'Sedã branco · 4 lugares', rating: '4,8' },
   { id: 'bia', name: 'Bia · condutora fictícia', woman: true, pickup: 2.1, zone: 'Praias urbanas', plate: 'DEMO-003', car: 'Veículo amplo · até 6 lugares', rating: '4,9' },
 ];
+// One account keeps one fictional driver identity across offers and reloads.
+export function driverForAccount(s: Scenario) {
+  const existing = s.operatorId ?? s.trips.find(t => t.id === s.current)?.assigned ?? s.trips.find(t => t.assigned)?.assigned;
+  return drivers.find(d => d.id === existing) ?? drivers[0];
+}
+export function normalizeDriverScenario(s: Scenario): Scenario {
+  const operatorId = driverForAccount(s).id;
+  const current = s.trips.find(t => t.id === s.current);
+  // Older versions kept a declined offer open while switching to another candidate.
+  if (current?.status === 'Solicitada' && current.declined.includes(operatorId)) {
+    return { ...s, operatorId, current: null, shared: null, trips: s.trips.map(t => t.id === current.id ? { ...t, status: 'Recusada', offeredTo: operatorId, paid: false } : t) };
+  }
+  return s.operatorId === operatorId ? s : { ...s, operatorId };
+}
 export const initialScenario = (): Scenario => ({ version: 3, trips: [], current: null, config: { perKm: 2, fee: 1, rate: 0, demand: 'normal', coupon: true }, passengerVerified: false, documents: 'Pendente', selfie: false, online: false, destination: 'Qualquer destino', withdrawals: [], tickets: [], alerts: [], audit: [], shared: null });
 export const isActive = (t: Trip) => ['Solicitada', 'Aceita', 'Em andamento'].includes(t.status);
 export function quote(config: Config, choice: Choice): Quote {
@@ -32,7 +50,7 @@ export function quote(config: Config, choice: Choice): Quote {
   return { base, fare, fee: config.fee, discount, total: round(fare + config.fee - discount), commission, net: round(fare - commission), rate: config.rate, dynamic };
 }
 export function candidates(s: Scenario, t: Trip) {
-  return drivers.filter(d => !t.declined.includes(d.id) && (!t.women || d.woman) && (t.category !== 'Mais espaço' || d.id === 'bia') && (s.destination === 'Qualquer destino' || t.zone === s.destination)).sort((a, b) => a.pickup - b.pickup);
+  return drivers.filter(d => (!s.operatorId || d.id === s.operatorId) && !t.declined.includes(d.id) && (!t.women || d.woman) && (t.category !== 'Mais espaço' || d.id === 'bia') && (s.destination === 'Qualquer destino' || t.zone === s.destination)).sort((a, b) => a.pickup - b.pickup);
 }
 export function driverOfferBlockers(s: Scenario, t: Trip): string[] {
   if (t.status !== 'Solicitada') return [];
@@ -41,7 +59,7 @@ export function driverOfferBlockers(s: Scenario, t: Trip): string[] {
   else if (!s.selfie) reasons.push('Simule a checagem facial do turno em Preparar para dirigir.');
   if (!s.online) reasons.push('Seu turno está fora de operação. Após a verificação, clique em Ficar disponível.');
   if (s.destination !== 'Qualquer destino' && s.destination !== t.zone) reasons.push(`Seu filtro é ${s.destination}, mas esta viagem termina em ${t.zone}. Limpe o filtro para responder a este pedido.`);
-  else if (!candidates(s, t).length) reasons.push('Todos os candidatos compatíveis recusaram este pedido. Encerre-o ou simule o recebimento de um novo pedido.');
+  else if (!candidates(s, t).length) reasons.push('Este pedido não está disponível para seu perfil. Simule o recebimento de um novo pedido.');
   return reasons;
 }
 export function ledger(s: Scenario, driverId?: string) {
@@ -79,26 +97,28 @@ export function transition(s: Scenario, a: Action, at = new Date().toISOString()
     case 'approve': if (s.documents !== 'Em análise') return fail('Envie os documentos fictícios no seu painel antes da análise.'); return ok({ documents: a.approved ? 'Aprovado' : 'Rejeitado', online: false, selfie: false }, a.approved ? 'Cadastro fictício aprovado. O motorista pode simular a selfie e ficar disponível.' : 'Cadastro fictício rejeitado. O motorista pode reenviar os exemplos.');
     case 'selfie': if (s.documents !== 'Aprovado') return fail('Simule o resultado da análise dos documentos no próprio painel para liberar a selfie.'); return ok({ selfie: true }, 'Checagem facial fictícia aprovada para este turno. Sem câmera ou reconhecimento real.');
     case 'online': if (s.documents !== 'Aprovado' || !s.selfie) return fail('Conclua a aprovação e a selfie fictícia antes de ficar disponível.'); if (t && ['Aceita', 'Em andamento'].includes(t.status) && s.online) return fail('Finalize ou cancele a viagem antes de encerrar o turno.'); return ok({ online: !s.online, selfie: s.online ? false : s.selfie }, s.online ? 'Turno encerrado. Uma nova selfie fictícia será necessária.' : 'Motorista disponível na demonstração.');
-    case 'destination': return ok({ destination: a.value }, 'Filtro de destino atualizado para os próximos pedidos.');
+    case 'destination': if (routeForDestination(a.value) < 0) return fail('Escolha um destino disponível na demonstração.'); return ok({ destination: a.value }, t && ['Aceita', 'Em andamento'].includes(t.status) ? 'Filtro salvo para os próximos pedidos. O trajeto e o valor da corrida aceita permanecem os mesmos.' : 'Filtro de destino atualizado. O próximo pedido será compatível com a região escolhida.');
     case 'settings': if (!Number.isFinite(a.config.perKm) || a.config.perKm <= 0 || a.config.perKm > 10 || !Number.isFinite(a.config.fee) || a.config.fee < 0 || a.config.fee > 5 || ![0, .03].includes(a.config.rate) || !['normal', 'alta', 'pico'].includes(a.config.demand)) return fail('Use tarifa entre R$ 0,01 e R$ 10, taxa entre R$ 0 e R$ 5 e comissão de 0% ou 3%.'); return ok({ config: a.config }, 'Premissas salvas apenas na demonstração. Viagens já confirmadas mantêm o preço e a comissão originais.');
     case 'request': case 'receive': {
+      const selected = a.type === 'receive' ? { ...a.choice, route: routeForDestination(s.destination, a.choice.route) } : a.choice;
+      if (!routes[selected.route] || !Object.prototype.hasOwnProperty.call(categories, selected.category) || !['Pix', 'Cartão de crédito', 'Cartão de débito', 'Carteira demo', 'Dinheiro'].includes(selected.payment) || !/^\d{4}$/.test(a.pin)) return fail('Escolha um trajeto, categoria e pagamento válidos.');
+      const price = quote(s.config, selected);
+      if (selected.payment === 'Dinheiro' && (!Number.isFinite(selected.cash) || (selected.cash !== 0 && selected.cash < price.total))) return fail('Informe troco para um valor maior ou igual ao total, ou zero para valor exato.');
       if (s.trips.some(isActive)) {
         if (a.type === 'receive' && t?.status === 'Solicitada') {
-          if (!candidates({ ...s, destination: 'Qualquer destino' }, t).length) {
+          const incompatible = s.destination !== 'Qualquer destino' && t.zone !== s.destination;
+          if (incompatible || !candidates({ ...s, destination: 'Qualquer destino' }, t).length) {
             const closed = transition(s, { type: 'cancel' }, at);
             return transition(closed.state, a, at);
           }
-          return ok({}, 'Já existe um pedido aguardando sua resposta. Confira os requisitos ao lado de Aceitar e Recusar.');
+          return ok({}, 'Este pedido já é compatível com o filtro. Confira o trajeto e aceite ou recuse.');
         }
         return fail('Há uma viagem em aberto. Conclua ou cancele antes de criar outra.');
       }
       if (a.type === 'request' && !s.passengerVerified) return fail('Simule a validação de identidade antes de confirmar.');
-      if (!routes[a.choice.route] || !Object.prototype.hasOwnProperty.call(categories, a.choice.category) || !['Pix', 'Cartão de crédito', 'Cartão de débito', 'Carteira demo', 'Dinheiro'].includes(a.choice.payment) || !/^\d{4}$/.test(a.pin)) return fail('Escolha um trajeto, categoria e pagamento válidos.');
-      const price = quote(s.config, a.choice);
-      if (a.choice.payment === 'Dinheiro' && (!Number.isFinite(a.choice.cash) || (a.choice.cash !== 0 && a.choice.cash < price.total))) return fail('Informe troco para um valor maior ou igual ao total, ou zero para valor exato.');
-      const route = routes[a.choice.route];
-      const trip: Trip = { ...route, id: a.id, route: a.choice.route, category: a.choice.category, women: a.choice.women, payment: a.choice.payment, cash: a.choice.payment === 'Dinheiro' ? a.choice.cash : 0, quote: price, pin: a.pin, status: 'Solicitada', assigned: null, declined: [], progress: 0, pickup: 0, paid: false, chat: [], ratings: {}, events: [{ at, text: 'Viagem fictícia solicitada' }] };
-      return ok({ trips: [trip, ...s.trips], current: trip.id, shared: null, passengerVerified: s.passengerVerified || a.type === 'receive' }, 'Viagem fictícia solicitada. Acompanhe o pedido no seu painel.');
+      const route = routes[selected.route];
+      const trip: Trip = { ...route, ...(a.type === 'receive' && s.operatorId ? { offeredTo: s.operatorId } : {}), id: a.id, route: selected.route, category: selected.category, women: selected.women, payment: selected.payment, cash: selected.payment === 'Dinheiro' ? selected.cash : 0, quote: price, pin: a.pin, status: 'Solicitada', assigned: null, declined: [], progress: 0, pickup: 0, paid: false, chat: [], ratings: {}, events: [{ at, text: 'Viagem fictícia solicitada' }] };
+      return ok({ trips: [trip, ...s.trips], current: trip.id, shared: null, passengerVerified: s.passengerVerified || a.type === 'receive' }, a.type === 'receive' ? `Pedido fictício recebido: ${route.origin} → ${route.destination}. Mapa e valores correspondem a este trajeto.` : 'Viagem fictícia solicitada. Acompanhe o pedido no seu painel.');
     }
     case 'accept': {
       if (!t || t.status !== 'Solicitada') return fail('Nenhum pedido aguardando aceite.');
@@ -137,6 +157,7 @@ export function demoRoleForAccount(accountRole: string): Role | 'partner' | null
 export type RoleAction = Action | { type: 'simulate-update' } | { type: 'simulate-pin' } | { type: 'simulate-chat-reply' } | { type: 'simulate-support'; id: string };
 /** UI permissions for a local academic scenario, not a server authorization boundary. */
 export function transitionForRole(s: Scenario, role: Role, a: RoleAction, at = new Date().toISOString()): ReturnType<typeof transition> {
+  if (role === 'driver') s = normalizeDriverScenario(s);
   const fail = (message: string) => ({ state: s, message, error: true });
   const trip = s.trips.find(t => t.id === s.current);
   if (a.type === 'simulate-update') {
@@ -171,5 +192,17 @@ export function transitionForRole(s: Scenario, role: Role, a: RoleAction, at = n
   if (!allowed.includes(a.type)) return fail('Esta ação não está disponível para o perfil da sua conta.');
   if ((a.type === 'message' || a.type === 'rate' || a.type === 'ticket') && a.role !== role) return fail('Você só pode enviar ações do perfil da sua conta.');
   if (a.type === 'support' && !s.tickets.some(t => t.id === a.id && t.role === role)) return fail('Este protocolo não pertence ao seu perfil.');
+  if (role === 'driver') {
+    const operator = driverForAccount(s);
+    if (a.type === 'withdraw' && a.driver !== operator.id) return fail('Você só pode consultar e sacar seus próprios ganhos fictícios.');
+    if (trip?.assigned && trip.assigned !== operator.id && ['start', 'finish', 'move', 'cancel', 'rate', 'message', 'share', 'incident'].includes(a.type)) return fail('Esta corrida pertence a outro motorista.');
+    if (a.type === 'decline') {
+      if (!trip || trip.status !== 'Solicitada') return fail('Nenhum pedido aguardando sua resposta.');
+      const blockers = driverOfferBlockers(s, trip);
+      if (blockers.length) return fail(blockers[0]);
+      const message = 'Pedido recusado e retirado do seu painel. O encaminhamento a outros motoristas é apenas simulado, sem envio real. Você continua disponível para novas solicitações.';
+      return { state: { ...s, current: null, shared: null, trips: s.trips.map(t => t.id === trip.id ? { ...t, status: 'Recusada', offeredTo: operator.id, declined: [...t.declined, operator.id], paid: false, events: [...t.events, { at, text: message }] } : t), audit: [{ at, text: message }, ...s.audit].slice(0, 100) }, message };
+    }
+  }
   return transition(s, a, at);
 }

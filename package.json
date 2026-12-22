@@ -1,13 +1,16 @@
 {
-  "name": "figma-make-app",
+  "name": "leva-nos",
   "version": "1.0.0",
   "private": true,
   "type": "module",
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "node scripts/check-release.mjs && vite build",
     "preview": "vite preview",
-    "format": "oxfmt"
+    "format": "oxfmt",
+    "test": "node --test src/lib/*.test.mjs src/components/*.test.mjs",
+    "build:demo": "vite build --mode demo --outDir dist-demo",
+    "dev:demo": "vite --mode demo"
   },
   "dependencies": {
     "@supabase/supabase-js": "^2.119.0",

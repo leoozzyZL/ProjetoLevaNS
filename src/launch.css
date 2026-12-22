@@ -1,0 +1,127 @@
+.launch {
+  overflow-wrap: anywhere;
+  color: #092d59;
+}
+.launch header,
+.launch-grid,
+.launch-info {
+  width: min(1120px, 90%);
+  margin: auto;
+}
+.launch header {
+  display: flex;
+  align-items: center;
+  gap: 12px 24px;
+  flex-wrap: wrap;
+  padding: 16px 0;
+  font-weight: 700;
+}
+.launch header .brand {
+  margin-right: auto;
+}
+.launch header button {
+  min-height: 44px;
+}
+.launch .primary {
+  background: #0666b8;
+}
+.launch-band {
+  background: linear-gradient(120deg, #062b55, #075fa8);
+}
+.launch-grid {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  align-items: center;
+  gap: clamp(24px, 5vw, 84px);
+  padding: clamp(44px, 7vw, 92px) 0;
+}
+.launch-grid section:first-child {
+  color: white;
+}
+.launch-grid section:first-child strong {
+  letter-spacing: 0.15em;
+  font-size: 0.8rem;
+  color: #b4e7ff;
+}
+.launch-grid h1 {
+  font:
+    800 clamp(2.35rem, 5vw, 4.6rem)/1.09 Manrope,
+    sans-serif;
+  letter-spacing: -0.05em;
+  margin: 22px 0;
+}
+.launch-grid em {
+  color: #88dbff;
+  font-style: normal;
+}
+.launch-grid p {
+  line-height: 1.6;
+}
+.launch-grid section:first-child p {
+  max-width: 48ch;
+  font-size: 1.125rem;
+  margin-top: 18px;
+}
+.launch-grid section:first-child p:last-child {
+  font-size: 0.95rem;
+  color: #d5efff;
+}
+.launch-card {
+  background: white;
+  display: grid;
+  gap: 18px;
+  padding: clamp(22px, 3vw, 40px);
+  border-radius: 22px;
+  min-width: 0;
+}
+.launch main h2 {
+  font:
+    800 1.55rem/1.25 Manrope,
+    sans-serif;
+}
+.launch-card label {
+  font-weight: bold;
+  min-width: 0;
+}
+.launch-card select {
+  display: block;
+  margin-top: 8px;
+  width: 100%;
+  border: 1px solid #647d99;
+  padding: 12px;
+  background: #f5faff;
+  border-radius: 10px;
+}
+.launch-card [role="alert"] {
+  color: #982c13;
+}
+.launch-info {
+  padding: 44px 0 80px;
+}
+.launch-info h2 {
+  margin-bottom: 20px;
+}
+.launch-info details {
+  line-height: 1.7;
+  border-bottom: 1px solid #ccdeee;
+  padding: 18px 0;
+}
+.launch-info summary {
+  cursor: pointer;
+  font-weight: bold;
+}
+.launch-info details[open] summary {
+  margin-bottom: 10px;
+}
+.launch-info a {
+  text-decoration: underline;
+}
+@media (max-width: 800px) {
+  .launch-grid {
+    grid-template-columns: minmax(0, 1fr);
+  }
+  .launch header {
+    gap: 10px;
+    font-size: 0.875rem;
+  }
+}
