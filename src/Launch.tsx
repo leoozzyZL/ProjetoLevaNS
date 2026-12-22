@@ -12,7 +12,7 @@ const audiences: Record<AccountRole, string> = {
   Universidade: "Quero discutir mobilidade para a comunidade acadêmica.",
 };
 
-function Waitlist({ user }: { user: User }) {
+function Waitlist({ user, enabled }: { user: User; enabled: boolean }) {
   const [joined, setJoined] = useState<boolean | null>(null);
   const [pending, setPending] = useState(true);
   const [message, setMessage] = useState("");
@@ -26,6 +26,11 @@ function Waitlist({ user }: { user: User }) {
       const request = supabase.rpc("natal_waitlist", { action });
       const { data, error } = await (signal ? request.abortSignal(signal) : request);
       if (signal?.aborted) return;
+      if (error?.code === "P0001" && error.message === "registration paused") {
+        setError("Novas inscrições estão pausadas. Consulte sua inscrição a qualquer momento.");
+        setJoined(null);
+        return;
+      }
       if (error || typeof data !== "boolean") throw error;
       setJoined(data);
       if (action !== "status")
@@ -50,13 +55,21 @@ function Waitlist({ user }: { user: User }) {
   }, []);
   if (!user.email_confirmed_at)
     return <p>Confirme o e-mail da sua conta e entre novamente para participar.</p>;
+  if (!enabled && joined === false)
+    return (
+      <div role="status">
+        {message || "Você não está na lista. Novas inscrições estão pausadas."}
+      </div>
+    );
   return (
     <>
       <h2>{joined ? "Você está na lista de Natal" : "Lista de interesse"}</h2>
       <p>
         {joined
           ? "O aviso de lançamento será enviado para"
-          : "Ao entrar, você autoriza um aviso de lançamento por e-mail em"}{" "}
+          : enabled
+            ? "Ao entrar, você autoriza um aviso de lançamento por e-mail em"
+            : "Consulte a inscrição de"}{" "}
         <strong>{user.email}</strong>.
       </p>
       <p>
@@ -88,12 +101,12 @@ export default function Launch() {
   const [mode, setMode] = useState<AuthMode | null>(null);
   const contact = import.meta.env.VITE_PRIVACY_EMAIL?.trim();
   const operator = import.meta.env.VITE_OPERATOR_NAME?.trim();
-  const enabled = !!(
+  const configured = !!(
     supabase &&
     operator &&
-    /^[^\s@?&]+@[^\s@?&]+\.[^\s@?&]+$/.test(contact || "") &&
-    import.meta.env.VITE_WAITLIST_ENABLED === "true"
+    /^[^\s@?&]+@[^\s@?&]+\.[^\s@?&]+$/.test(contact || "")
   );
+  const enabled = configured && import.meta.env.VITE_WAITLIST_ENABLED === "true";
   useEffect(() => {
     if (!supabase) return;
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
@@ -148,6 +161,8 @@ export default function Launch() {
             <section className="launch-card">
               {!ready ? (
                 <p role="status">Consultando sua conta…</p>
+              ) : user && configured ? (
+                <Waitlist key={user.id} user={user} enabled={enabled} />
               ) : !enabled ? (
                 <>
                   <h2>Inscrições em breve</h2>
@@ -156,8 +171,6 @@ export default function Launch() {
                     aviso de lançamento.
                   </p>
                 </>
-              ) : user ? (
-                <Waitlist key={user.id} user={user} />
               ) : (
                 <>
                   <h2>Como quer participar?</h2>
@@ -198,7 +211,7 @@ export default function Launch() {
             O Supabase processa o cadastro e a autenticação. Usamos nome, e-mail, perfil e, quando
             aplicável, organização para identificar a conta. A sessão fica nesta aba. As
             preferências de acessibilidade ficam no navegador.
-            {enabled && (
+            {configured && (
               <>
                 {" "}
                 A inscrição no aviso de Natal é opcional e pode ser cancelada nesta página. Para

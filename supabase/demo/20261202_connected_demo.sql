@@ -1,5 +1,10 @@
 -- Leva Nós: connected academic demonstration. No charges, live GPS or real checks.
 begin;
+do $$ begin
+ if to_regclass('leva_private.natal_waitlist') is not null then
+   raise exception 'Use bancos separados para a demonstração e a lista pública.';
+ end if;
+end $$;
 create table public.leva_profiles (
  id uuid primary key references auth.users(id) on delete cascade,
  role text not null check(role in ('passenger','driver','partner','institution')),

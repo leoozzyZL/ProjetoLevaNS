@@ -18,7 +18,7 @@ Em **Demonstração → Entre contas**, pedidos e atualizações são compartilh
 
 ## Banco e permissões
 
-- Configuração: `supabase/migrations/20261202_connected_demo.sql`. Aplicada ao projeto existente em 02/12/2026.
+- Configuração: `supabase/demo/20261202_connected_demo.sql`. Aplicada ao projeto existente em 02/12/2026.
 - Validação: `supabase/tests/connected_demo.sql`. Testa os papéis de passageiro, dois motoristas, um motorista não preparado e parceiro, com rollback de todos os registros de teste.
 - `leva_profiles`: perfil de participação fixado no primeiro acesso, preparação e disponibilidade. Mudanças de perfil nos metadados do Auth não concedem automaticamente outro papel no banco.
 - `leva_rides`: viagens e valores calculados pelo servidor; um pedido ativo por passageiro e uma corrida aceita por motorista.
@@ -37,7 +37,7 @@ Novos ambientes: aplique a migração uma única vez pelo SQL Editor ou pelo pro
 
 ## Atualização de nome
 
-A migração `20261203_sync_profile_name.sql` sincroniza alterações de `full_name` do Auth com o nome exibido nas viagens, preservando o perfil de participação e as permissões. Também corrige os nomes dos perfis já existentes. As outras contas recebem o nome atualizado na próxima sincronização do painel.
+A migração `2026120301_sync_profile_name.sql` sincroniza alterações de `full_name` do Auth com o nome exibido nas viagens, preservando o perfil de participação e as permissões. Também corrige os nomes dos perfis já existentes. As outras contas recebem o nome atualizado na próxima sincronização do painel.
 
 ## Organização do painel
 
@@ -66,7 +66,7 @@ As instruções anteriores relativas ao modo individual descrevem somente o cód
 
 ## Complementos de dezembro de 2026
 
-Aplicar `supabase/migrations/20261203_complete_journeys.sql` depois das migrações anteriores.
+Aplicar `supabase/demo/20261203_complete_journeys.sql` depois das migrações anteriores.
 A migração acrescenta benefícios, cupons, protocolos, favoritos, avaliações e identificação do
 cancelamento. Toda escrita é validada por `leva_command`; o comando interno anterior não é
 acessível ao cliente. Cada participante consulta apenas seus dados; ofertas ativas respeitam
@@ -104,3 +104,16 @@ valores fictícios permanece. Contas excluídas não acessam RPCs nem tabelas co
 Isso não constitui apagamento integral de todos os registros históricos da demonstração.
 Testes: anexar `supabase/tests/account_deletion.sql` depois dos testes anteriores, antes do
 rollback. A validação aplicada usou apenas identidades fictícias dentro de savepoint revertido.
+
+## Isolamento e PIN
+
+Os scripts acadêmicos ficam em `supabase/demo`, fora das migrações públicas.
+Para um banco de teste novo, aplique os arquivos em ordem alfabética. Em banco
+já atualizado até 20261204, confirme o histórico e aplique somente
+`20261209_boarding.sql` junto com o cliente atualizado. Não reaplique os
+scripts antigos. A sincronização de nomes recebeu o prefixo 2026120301.
+
+O quinto PIN incorreto bloqueia o início por cinco minutos por viagem.
+O servidor devolve resultado nulo para erro de PIN e preserva o contador.
+A interface trata esse resultado como recusa. Não use esta demonstração
+para aprovar condutores ou movimentar dinheiro.

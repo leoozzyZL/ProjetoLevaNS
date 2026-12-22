@@ -69,7 +69,12 @@ select set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-000000000004'
 select pg_temp.check_true(jsonb_array_length(public.leva_snapshot()->'messages')=1,'chat reaches the other account');
 do $$begin begin perform public.leva_command('start',(select id from leva_test_ids where label='first'),'{"pin":"0000"}');raise exception 'FAIL: early start';exception when others then if sqlerrm like 'FAIL:%' then raise;end if;end;end$$;
 select public.leva_command('move',(select id from leva_test_ids where label='first'));select public.leva_command('move',(select id from leva_test_ids where label='first'));
-do $$begin begin perform public.leva_command('start',(select id from leva_test_ids where label='first'),'{"pin":"0000"}');raise exception 'FAIL: wrong PIN';exception when others then if sqlerrm like 'FAIL:%' then raise;end if;end;end$$;
+select pg_temp.check_true(not has_function_privilege(current_user,'public.leva_command_internal(text,uuid,jsonb)','execute'),'driver cannot bypass PIN guard');
+select pg_temp.check_true(public.leva_command('start',(select id from leva_test_ids where label='first'),'{"pin":"0000","request_id":"00000000-0000-4000-a000-000000000011"}') is null,'wrong PIN') from generate_series(1,2);
+reset role;
+select pg_temp.check_true((select failures=1 from public.leva_secrets where ride_id=(select id from leva_test_ids where label='first')),'retry counted once');
+set local role authenticated;
+select pg_temp.check_true(public.leva_command('start',(select id from leva_test_ids where label='first'),'{"pin":"0000"}') is null,'PIN denied') from generate_series(1,4);
 -- Read PIN as the passenger, then enter it as the driver, just as two accounts would.
 select set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-000000000001',true);
 create temporary table leva_test_pin(pin text);
@@ -77,7 +82,18 @@ alter table leva_test_pin enable row level security;
 create policy temp_test_pin on leva_test_pin for all to authenticated using(true) with check(true);
 insert into leva_test_pin select public.leva_snapshot()->'rides'->0->>'pin';
 select set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-000000000004',true);
-select public.leva_command('start',(select id from leva_test_ids where label='first'),jsonb_build_object('pin',(select pin from leva_test_pin)));
+do $$begin
+ perform public.leva_command('start',(select id from leva_test_ids where label='first'),jsonb_build_object('pin',(select pin from leva_test_pin)));
+ raise exception 'FAIL: valid PIN during lock';
+exception when others then if sqlerrm not like 'PIN bloqueado%' then raise;end if;end$$;
+reset role;
+update public.leva_secrets set locked_until=now()-interval '1 second' where ride_id=(select id from leva_test_ids where label='first');
+set local role authenticated;
+select pg_temp.check_true(public.leva_command('start',(select id from leva_test_ids where label='first'),jsonb_build_object('pin',(select pin from leva_test_pin),'request_id','00000000-0000-4000-a000-000000000012'))=(select id from leva_test_ids where label='first'),'eligible after lock and safe replay') from generate_series(1,2);
+reset role;
+select pg_temp.check_true(not exists(select from public.leva_secrets where ride_id=(select id from leva_test_ids where label='first')),'no reusable PIN');
+select pg_temp.check_true(not exists(select from public.leva_requests where action='start' and payload#>'{data,pin}' is not null),'no PIN logged');
+set local role authenticated;
 do $$begin begin perform public.leva_command('finish',(select id from leva_test_ids where label='first'));raise exception 'FAIL: early finish';exception when others then if sqlerrm like 'FAIL:%' then raise;end if;end;end$$;
 select public.leva_command('move',(select id from leva_test_ids where label='first')) from generate_series(1,4);
 select public.leva_command('finish',(select id from leva_test_ids where label='first'));

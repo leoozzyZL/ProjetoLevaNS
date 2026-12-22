@@ -14,6 +14,17 @@ set local role authenticated;
 set local request.jwt.claim.sub = '00000000-0000-4000-8000-000000000001';
 do $$ begin
   assert not public.natal_waitlist();
+  begin
+    perform public.natal_waitlist('join');
+    raise exception 'paused enrollment';
+  exception when raise_exception then
+    if sqlerrm <> 'registration paused' then raise; end if;
+  end;
+end $$;
+reset role;
+update leva_private.registration set accepting=true;
+set local role authenticated;
+do $$ begin
   assert public.natal_waitlist('join');
   assert public.natal_waitlist('join');
   begin
@@ -31,6 +42,12 @@ set local request.jwt.claim.sub = '00000000-0000-4000-8000-000000000002';
 do $$ begin
   assert not public.natal_waitlist();
   assert public.natal_waitlist('join');
+end $$;
+reset role;
+update leva_private.registration set accepting=false;
+set local role authenticated;
+do $$ begin
+  assert public.natal_waitlist();
   assert not public.natal_waitlist('leave');
   assert not public.natal_waitlist('leave');
 end $$;

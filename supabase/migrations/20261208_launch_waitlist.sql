@@ -1,7 +1,19 @@
 begin;
+do $$ begin
+ if to_regclass('public.leva_profiles') is not null then
+   raise exception 'Use bancos separados para a demonstração e a lista pública.';
+ end if;
+end $$;
 -- No public table, no client supplied user id or approval flags.
 create schema if not exists leva_private;
 revoke all on schema leva_private from public, anon, authenticated;
+create table leva_private.registration (
+  singleton boolean primary key default true check(singleton),
+  accepting boolean not null default false
+);
+insert into leva_private.registration default values;
+alter table leva_private.registration enable row level security;
+revoke all on leva_private.registration from public, anon, authenticated;
 create table leva_private.natal_waitlist (
   account uuid primary key references auth.users(id) on delete cascade,
   joined_at timestamptz not null default now(),
@@ -24,6 +36,9 @@ begin
   end if;
   case action
     when 'join' then
+      if not exists (select from leva_private.registration where accepting for share) then
+        raise exception 'registration paused' using errcode = 'P0001';
+      end if;
       insert into leva_private.natal_waitlist(account) values (caller) on conflict do nothing;
     when 'leave' then
       delete from leva_private.natal_waitlist where account = caller;

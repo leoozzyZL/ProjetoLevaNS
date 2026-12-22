@@ -40,3 +40,17 @@ jobs:
             -f supabase/tests/launch_waitlist.sql
         env:
           PGPASSWORD: ci-only
+      - name: Teste isolado das viagens acadêmicas
+        env:
+          PGPASSWORD: ci-only
+          PGHOST: localhost
+          PGUSER: postgres
+        run: |
+          createdb demo
+          psql -d demo -v ON_ERROR_STOP=1 -c 'create schema auth'
+          sed -n '/^create table auth.users/,$p' scripts/test-db.sql | psql -d demo -v ON_ERROR_STOP=1
+          psql -d demo -v ON_ERROR_STOP=1 -f scripts/demo-test-db.sql
+          for migration in supabase/demo/*.sql; do
+            psql -d demo -v ON_ERROR_STOP=1 -f "$migration"
+          done
+          node scripts/demo-tests.mjs | psql -d demo -v ON_ERROR_STOP=1

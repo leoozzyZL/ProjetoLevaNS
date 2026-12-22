@@ -15,7 +15,9 @@ export async function commandConnectedDemo(action:string,ride:string|null=null,d
  const token=action==='ping'?undefined:pendingRequests.get(key)??crypto.randomUUID();if(token)pendingRequests.set(key,token);
  const {data:result,error}=await db.rpc('leva_command',{p_action:action,p_id:ride,p_data:{...data,request_id:token}});
  if(error){if(error.code&&error.code!=='')pendingRequests.delete(key);throw error;}
- pendingRequests.delete(key);return result as string|null;
+ pendingRequests.delete(key);
+ if(action==='start' && !result) throw {code:'P0001',message:'PIN incorreto. Confira com o passageiro no embarque. Após 5 erros, aguarde 5 minutos.'};
+ return result as string|null;
 }
 export function confirmConnectedCommand(user:string,action:string,ride:string|null,data:Record<string,unknown>){pendingRequests.delete(JSON.stringify([user,action,ride,data]));}
 export type Benefit={id:string;partner_id:string;business:string;title:string;category:string;benefit:string;conditions:string;audience:'all'|'driver'|'passenger';discount:number;expires:string;active:boolean};
