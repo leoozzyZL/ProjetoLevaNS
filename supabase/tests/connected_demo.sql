@@ -26,7 +26,7 @@ select set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-000000000004'
 select public.leva_command('documents');select public.leva_command('approve');select public.leva_command('selfie');select public.leva_command('online');
 select set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-000000000001',true);
 select public.leva_command('verify');
-insert into leva_test_ids values('first',public.leva_command('request',null,'{"route":0,"payment":"Pix","fare":0,"total":0,"driver_id":"a3000000-0000-4000-8000-000000000003"}'));
+insert into leva_test_ids values('first',(public.leva_command('request',null,'{"route":0,"payment":"Pix","fare":0,"total":0,"driver_id":"a3000000-0000-4000-8000-000000000003"}') #>> '{}')::uuid);
 select pg_temp.check_true((public.leva_snapshot()->'rides'->0->>'total')::numeric=11.2,'prices are server calculated');
 do $$begin begin perform public.leva_command('request',null,'{"route":0,"payment":"Pix"}');raise exception 'FAIL: duplicate request';exception when others then if sqlerrm like 'FAIL:%' then raise;end if;end;end$$;
 select set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-000000000002',true);
@@ -70,11 +70,13 @@ select pg_temp.check_true(jsonb_array_length(public.leva_snapshot()->'messages')
 do $$begin begin perform public.leva_command('start',(select id from leva_test_ids where label='first'),'{"pin":"0000"}');raise exception 'FAIL: early start';exception when others then if sqlerrm like 'FAIL:%' then raise;end if;end;end$$;
 select public.leva_command('move',(select id from leva_test_ids where label='first'));select public.leva_command('move',(select id from leva_test_ids where label='first'));
 select pg_temp.check_true(not has_function_privilege(current_user,'public.leva_command_internal(text,uuid,jsonb)','execute'),'driver cannot bypass PIN guard');
-select pg_temp.check_true(public.leva_command('start',(select id from leva_test_ids where label='first'),'{"pin":"0000","request_id":"00000000-0000-4000-a000-000000000011"}') is null,'wrong PIN') from generate_series(1,2);
+select pg_temp.check_true(public.leva_command('start',(select id from leva_test_ids where label='first'),'{"pin":"0000","request_id":"00000000-0000-4000-a000-000000000011"}')->>'code'='P0001','wrong PIN') from generate_series(1,2);
+select pg_temp.check_true(current_setting('response.status',true)='409','PIN error reaches older clients');
+select pg_temp.check_true(not has_function_privilege(current_user,'public.leva_command_checked(text,uuid,jsonb)','execute'),'checked command remains private');
 reset role;
 select pg_temp.check_true((select failures=1 from public.leva_secrets where ride_id=(select id from leva_test_ids where label='first')),'retry counted once');
 set local role authenticated;
-select pg_temp.check_true(public.leva_command('start',(select id from leva_test_ids where label='first'),'{"pin":"0000"}') is null,'PIN denied') from generate_series(1,4);
+select pg_temp.check_true(public.leva_command('start',(select id from leva_test_ids where label='first'),'{"pin":"0000"}')->>'code'='P0001','PIN denied') from generate_series(1,4);
 -- Read PIN as the passenger, then enter it as the driver, just as two accounts would.
 select set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-000000000001',true);
 create temporary table leva_test_pin(pin text);
@@ -89,7 +91,7 @@ exception when others then if sqlerrm not like 'PIN bloqueado%' then raise;end i
 reset role;
 update public.leva_secrets set locked_until=now()-interval '1 second' where ride_id=(select id from leva_test_ids where label='first');
 set local role authenticated;
-select pg_temp.check_true(public.leva_command('start',(select id from leva_test_ids where label='first'),jsonb_build_object('pin',(select pin from leva_test_pin),'request_id','00000000-0000-4000-a000-000000000012'))=(select id from leva_test_ids where label='first'),'eligible after lock and safe replay') from generate_series(1,2);
+select pg_temp.check_true((public.leva_command('start',(select id from leva_test_ids where label='first'),jsonb_build_object('pin',(select pin from leva_test_pin),'request_id','00000000-0000-4000-a000-000000000012')) #>> '{}')::uuid=(select id from leva_test_ids where label='first'),'eligible after lock and safe replay') from generate_series(1,2);
 reset role;
 select pg_temp.check_true(not exists(select from public.leva_secrets where ride_id=(select id from leva_test_ids where label='first')),'no reusable PIN');
 select pg_temp.check_true(not exists(select from public.leva_requests where action='start' and payload#>'{data,pin}' is not null),'no PIN logged');
@@ -109,7 +111,7 @@ select pg_temp.check_true(jsonb_array_length(public.leva_snapshot()->'rides')=0,
 select pg_temp.check_true(jsonb_array_length(public.leva_snapshot()->'withdrawals')=0,'another driver cannot see withdrawals');
 select set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-000000000001',true);
 do $$begin begin perform public.leva_command('request',null,'{"route":1,"payment":"Dinheiro","cash":1}');raise exception 'FAIL: cash below total';exception when others then if sqlerrm like 'FAIL:%' then raise;end if;end;end$$;
-insert into leva_test_ids values('cash',public.leva_command('request',null,'{"route":1,"payment":"Dinheiro","cash":20}'));
+insert into leva_test_ids values('cash',(public.leva_command('request',null,'{"route":1,"payment":"Dinheiro","cash":20}') #>> '{}')::uuid);
 update leva_test_pin set pin=(select value->>'pin' from jsonb_array_elements(public.leva_snapshot()->'rides') where value->>'id'=(select id::text from leva_test_ids where label='cash')) where pin is not null;
 select set_config('request.jwt.claim.sub','a3000000-0000-4000-8000-000000000004',true);
 select public.leva_command('accept',(select id from leva_test_ids where label='cash'));

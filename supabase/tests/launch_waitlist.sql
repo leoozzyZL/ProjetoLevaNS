@@ -1,9 +1,17 @@
 -- Run only in a disposable database after the migration.
 begin;
+do $$ begin
+  insert into auth.users(id) values ('00000000-0000-4000-8000-000000000004');
+  raise exception 'unexpected signup';
+exception when raise_exception then
+  if sqlerrm <> 'registration paused' then raise; end if;
+end $$;
+update leva_private.registration set accepting=true;
 insert into auth.users(id,email_confirmed_at) values
  ('00000000-0000-4000-8000-000000000001',now()),
  ('00000000-0000-4000-8000-000000000002',now()),
  ('00000000-0000-4000-8000-000000000003',null);
+update leva_private.registration set accepting=false;
 set local role anon;
 do $$ begin assert public.natal_launch_status() = 'paused'; end $$;
 do $$ begin

@@ -109,11 +109,11 @@ rollback. A validação aplicada usou apenas identidades fictícias dentro de sa
 
 Os scripts acadêmicos ficam em `supabase/demo`, fora das migrações públicas.
 Para um banco de teste novo, aplique os arquivos em ordem alfabética. Em banco
-já atualizado até 20261204, confirme o histórico e aplique somente
-`20261209_boarding.sql` junto com o cliente atualizado. Não reaplique os
+já atualizado até 20261204, confirme o histórico e aplique em sequência
+`20261209_boarding.sql` e `20261210_boarding_response.sql`. Não reaplique os
 scripts antigos. A sincronização de nomes recebeu o prefixo 2026120301.
 
 O quinto PIN incorreto bloqueia o início por cinco minutos por viagem.
-O servidor devolve resultado nulo para erro de PIN e preserva o contador.
+O comando interno preserva o contador. A API responde HTTP 409 com código P0001 para PIN incorreto.
 A interface trata esse resultado como recusa. Não use esta demonstração
 para aprovar condutores ou movimentar dinheiro.
