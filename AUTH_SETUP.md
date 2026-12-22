@@ -31,3 +31,9 @@ Pedidos, chat e atualizações entre passageiro e motorista usam as tabelas e fu
 ## Sessões independentes por aba
 
 O cliente usa `sessionStorage` e um canal de autenticação exclusivo por página. Isso permite uma conta de motorista e outra de passageiro em abas do mesmo navegador. Recarregar preserva o login da aba; sair afeta somente sua sessão. A primeira atualização migra o login compartilhado antigo para a aba aberta e remove a cópia antiga do `localStorage`. Recarregue todas as abas antigas após publicar a alteração. Fechar uma aba encerra a persistência local, mas não remove a conta ou os dados no Supabase.
+
+## Segurança do pré-lançamento
+
+A tela de nova senha depende do evento PASSWORD_RECOVERY da biblioteca nesta aba. A URL isolada não habilita o formulário. Se o link não for validado, solicite outro. A validação do evento controla a interface, e o servidor continua responsável pela autorização.
+
+Em Minha conta, use Acesso e segurança e confirme Encerrar outras sessões para manter a sessão atual. Outra aba com a mesma sessão duplicada não constitui uma sessão independente. Sair da conta continua atuando sobre a sessão atual. Em caso de falha de conexão, confira o resultado antes de repetir a operação.

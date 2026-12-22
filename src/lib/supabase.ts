@@ -1,3 +1,4 @@
+import { boundedFetch, recoveryListener } from "./launchProtection";
 import { createTabAuthStorage, type AuthStorage } from "./tabAuthStorage";
 import { createClient } from "@supabase/supabase-js";
 
@@ -20,6 +21,7 @@ const tabAuth = isAuthConfigured
 
 export const supabase = isAuthConfigured
   ? createClient(supabaseUrl, supabaseKey, {
+      ...(!demo && { global: { fetch: boundedFetch(window.fetch.bind(window)) } }),
       auth: {
         ...(tabAuth ?? {}),
         autoRefreshToken: true,
@@ -28,3 +30,10 @@ export const supabase = isAuthConfigured
       },
     })
   : null;
+
+export const launchRecovery = recoveryListener();
+if (!demo && supabase) {
+  supabase.auth.onAuthStateChange((event, session) => {
+    launchRecovery.observe(event, session?.user.id);
+  });
+}

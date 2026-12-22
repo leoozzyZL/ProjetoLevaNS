@@ -180,11 +180,13 @@ export default function AuthDialog({
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [passwordConfirm, setPasswordConfirm] = useState("");
+  const [confirmOthers, setConfirmOthers] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
 
   useEffect(() => {
+    setConfirmOthers(false);
     setDemoOpen(initialDemo && Boolean(user));
     if (open) {
       if (!user) { setFullName(""); setPhone(""); }
@@ -371,17 +373,22 @@ export default function AuthDialog({
     }
   }
 
-  async function signOut() {
-    if (busy) return;
-    if (!supabase) return;
+  async function signOut(scope: "local" | "others") {
+    if (busy || !supabase) return;
     setBusy(true);
-    const { error: signOutError } = await supabase.auth.signOut({ scope: "local" });
-    setBusy(false);
-    if (signOutError) {
-      setError("Não foi possível sair agora. Tente novamente.");
-      return;
+    setError("");
+    setNotice("");
+    try {
+      const { error } = await supabase.auth.signOut({ scope });
+      if (error) throw error;
+      if (scope === "local") onClose();
+      else setNotice("Outras sessões encerradas. Esta sessão continua ativa.");
+    } catch {
+      setError("Não conseguimos confirmar o encerramento. Confira a conexão e tente novamente.");
+    } finally {
+      setConfirmOthers(false);
+      setBusy(false);
     }
-    onClose();
   }
 
   const interests = Array.isArray(user?.user_metadata?.interests)
@@ -476,11 +483,23 @@ export default function AuthDialog({
             >
               Redefinir senha
             </button>
+            {!demo && (confirmOthers ? (
+              <div role="group" aria-label="Confirmar encerramento das outras sessões">
+                <p>Será preciso entrar de novo nas outras sessões desta conta. A sessão atual será mantida.</p>
+                <button type="button" className="auth-secondary full" disabled={busy}
+                  onClick={() => signOut("others")}>Confirmar encerramento</button>
+                <button type="button" className="auth-text-button full" disabled={busy}
+                  onClick={() => setConfirmOthers(false)}>Cancelar</button>
+              </div>
+            ) : (
+              <button type="button" className="auth-secondary full" disabled={busy}
+                onClick={() => setConfirmOthers(true)}>Encerrar outras sessões</button>
+            ))}
             <button
               className="auth-text-button full"
               type="button"
               disabled={busy}
-              onClick={signOut}
+              onClick={() => signOut("local")}
             >
               {busy ? "Saindo…" : "Sair da conta"}
             </button></section>

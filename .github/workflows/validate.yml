@@ -72,6 +72,10 @@ jobs:
           PGPASSWORD: ci-only
         run: |
           set -eo pipefail
+          createdb restore_check
+          docker exec "${{ job.services.postgres.id }}" pg_dump -U postgres -Fc -d postgres |
+            docker exec -i "${{ job.services.postgres.id }}" pg_restore -U postgres --exit-on-error -d restore_check
+          createdb -T restore_check recovery_drill
           psql -d postgres -v ON_ERROR_STOP=1 <<'SQL'
           update leva_private.registration set accepting=true;
           insert into auth.users(id,email_confirmed_at) values ('00000000-0000-4000-8000-000000000099',now());
@@ -83,13 +87,23 @@ jobs:
           insert into leva_private.rides(quote,passenger,phase) select id,passenger,'cancelled' from leva_private.ride_quotes;
           insert into leva_private.ride_events(actor,request_id,action,target,ride,outcome)
             select passenger,gen_random_uuid(),'cancel',id,id,phase from leva_private.rides;
+          insert into auth.users(id,email_confirmed_at) values ('00000000-0000-4000-8000-000000000098',now());
+          insert into leva_private.ride_members(account,kind,valid_until) values
+            ('00000000-0000-4000-8000-000000000098','driver',now()+interval '1 day');
+          insert into leva_private.ride_quotes(passenger,origin,destination,meters,seconds,fare_cents,fee_cents,commission_cents,tariff_version,expires_at)
+            select account,'C','D',100,60,1200,100,60,'refund-test',now()+interval '1 hour' from leva_private.natal_waitlist;
+          insert into leva_private.rides(quote,passenger,driver,phase)
+            select id,passenger,'00000000-0000-4000-8000-000000000098','underway' from leva_private.ride_quotes where tariff_version='refund-test';
+          update leva_private.rides set phase='completed' where phase='underway';
+          update leva_private.payment_gate set accepting=true;
+          select leva_private.reserve_charge(ride,'fixture') from leva_private.ride_bills;
+          update leva_private.payment_gate set accepting=false;
+          select leva_private.record_payment(token,'fixture','a','x','capture',1300,'BRL') from leva_private.charge_intents;
+          select leva_private.record_payment(token,'fixture','b','x','refund',1300,'BRL') from leva_private.charge_intents;
           update leva_private.registration set accepting=false;
           SQL
-          createdb restore_check
-          docker exec "${{ job.services.postgres.id }}" pg_dump -U postgres -Fc -d postgres |
-            docker exec -i "${{ job.services.postgres.id }}" pg_restore -U postgres --exit-on-error -d restore_check
           bash scripts/test-backup.sh
-          psql -v ON_ERROR_STOP=1 -d restore_check <<'SQL'
+          psql -v ON_ERROR_STOP=1 -d recovery_drill <<'SQL'
           do $$ begin
             assert public.natal_launch_status()='paused';
             assert (select count(*) from leva_private.natal_waitlist) = 1;
@@ -100,11 +114,22 @@ jobs:
               join leva_private.ride_quotes q on r.quote=q.id where e.outcome='cancelled' and q.fare_cents=1100)=1;
             assert not (select accepting from leva_private.ride_gate);
           end $$;
-          delete from leva_private.ride_events;
-          delete from leva_private.rides;
-          delete from leva_private.ride_quotes;
-          delete from auth.users where id='00000000-0000-4000-8000-000000000099';
+          do $$declare k uuid;begin
+            assert (select count(*) from leva_private.rides)=2;
+            assert (select driver_net=1140 and platform_net=160 and total=1300 from leva_private.ride_bills);
+            assert (select count(*)=2 and sum(amount)=0 and sum(driver_delta)=0 from leva_private.payment_ledger);
+            assert (select count(*) from leva_private.payment_receipts)=2;
+            assert not (select accepting from leva_private.payment_gate);
+            assert not exists(select from leva_private.reviewers);
+            assert not exists(select from auth.sessions);
+            assert not exists(select from leva_private.ride_boarding);
+            select token into strict k from leva_private.charge_intents;
+            assert not leva_private.record_payment(k,'fixture','a','x','capture',1300,'BRL');
+            assert not leva_private.record_payment(k,'fixture','b','x','refund',1300,'BRL');
+            assert (select count(*) from leva_private.payment_ledger)=2;
+          end $$;
           SQL
+          psql -X -v ON_ERROR_STOP=1 -d recovery_drill -f supabase/tests/rpc_permissions.sql -f scripts/check-operations.sql
           psql -v ON_ERROR_STOP=1 -d restore_check -f supabase/tests/launch_waitlist.sql
           psql -v ON_ERROR_STOP=1 -d restore_check -f supabase/tests/driver_review.sql
 

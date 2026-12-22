@@ -13,9 +13,28 @@ BACKUP_RECIPIENT=$(gpg --batch --with-colons --list-keys | awk -F: '$1=="fpr" {p
 export BACKUP_RECIPIENT
 file=$(PGSERVICE=fixture bash scripts/backup-launch.sh --local-encrypted)
 test "$(find "$BACKUP_DIR" -type f | wc -l)" -eq 1
-# Recover just the app data in an isolated restored schema with matching dummy identities.
-psql -v ON_ERROR_STOP=1 -d restore_check -c 'delete from leva_private.ride_events; delete from leva_private.rides; delete from leva_private.ride_quotes; delete from leva_private.ride_members; delete from leva_private.natal_waitlist'
-# Only reset the synthetic audit copy inside the isolated CI database.
-psql -v ON_ERROR_STOP=1 -d restore_check -c 'begin; alter table leva_private.action_log disable trigger protect_log; truncate leva_private.action_log; alter table leva_private.action_log enable trigger protect_log; commit;'
-gpg --batch --decrypt "$file" | pg_restore --exit-on-error --single-transaction --data-only -d restore_check
-psql -v ON_ERROR_STOP=1 -d restore_check -c "do \$\$begin assert (select count(*) from leva_private.natal_waitlist)=1;end\$\$;"
+# Start with the schema and closed gates only. Never disable audit protections.
+db=(psql -X -v ON_ERROR_STOP=1 -d recovery_drill)
+restore_fixture() {
+  gpg --batch --decrypt "$1" >/dev/null || return 1
+  gpg --batch --decrypt "$1" | pg_restore --exit-on-error --single-transaction --data-only -d recovery_drill
+}
+head -c 128 "$file" > "$work/truncated.gpg"
+if restore_fixture "$work/truncated.gpg"; then echo "Invalid archive accepted"; exit 1; fi
+# Missing driver must abort the entire restore, including the passenger's waitlist entry.
+seed_identity() {
+  "${db[@]}" -c "begin; update leva_private.registration set accepting=true;
+    insert into auth.users(id,email_confirmed_at) values ('00000000-0000-4000-8000-0000000000$1',now());
+    update leva_private.registration set accepting=false; commit;"
+}
+seed_identity 99
+if restore_fixture "$file"; then echo "Missing Auth identity accepted"; exit 1; fi
+"${db[@]}" -c 'do $$begin
+ assert not exists(select from leva_private.natal_waitlist);
+ assert not exists(select from leva_private.ride_members);
+ assert not exists(select from leva_private.payment_ledger);
+ assert not exists(select from leva_private.action_log where area<>$tag$registration$tag$);
+end $$;'
+seed_identity 98
+restore_fixture "$file"
+echo "Validated clean restore after corruption and missing identity tests"

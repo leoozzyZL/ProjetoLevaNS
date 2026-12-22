@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import AuthDialog, { type AccountRole, type AuthMode } from "./components/AuthDialog";
 import AccessibilityPanel from "./components/AccessibilityPanel";
-import { supabase } from "./lib/supabase";
+import { supabase, launchRecovery } from "./lib/supabase";
 import DriverReview from "./components/DriverReview";
 import "./launch.css";
 
@@ -101,6 +101,18 @@ function Waitlist({ user, enabled }: { user: User; enabled: boolean }) {
 export default function Launch() {
   const [user, setUser] = useState<User | null>(null);
   const [ready, setReady] = useState(!supabase);
+  const [slow, setSlow] = useState(false);
+  const [offline, setOffline] = useState(!navigator.onLine);
+  const [invalidLink, setInvalidLink] = useState(false);
+  useEffect(() => {
+    const update = () => setOffline(!navigator.onLine);
+    window.addEventListener("offline", update);
+    window.addEventListener("online", update);
+    return () => {
+      window.removeEventListener("offline", update);
+      window.removeEventListener("online", update);
+    };
+  }, []);
   const [access, setAccess] = useState(false);
   const [role, setRole] = useState<AccountRole>("Passageiro");
   const [mode, setMode] = useState<AuthMode | null>(null);
@@ -114,19 +126,33 @@ export default function Launch() {
   const enabled = configured && import.meta.env.VITE_WAITLIST_ENABLED === "true";
   useEffect(() => {
     if (!supabase) return;
+    const slowTimer = window.setTimeout(() => setSlow(true), 15000);
+    let invalidTimer: number | undefined;
     const { data } = supabase.auth.onAuthStateChange((event, session) => {
+      window.clearTimeout(slowTimer);
       setReady(true);
       setUser(session?.user ?? null);
-      if (
-        event === "PASSWORD_RECOVERY" ||
-        (event === "INITIAL_SESSION" &&
-          session &&
-          new URLSearchParams(location.search).get("auth") === "update-password")
-      )
+      if (launchRecovery.consume(session?.user.id)) {
+        window.clearTimeout(invalidTimer);
+        setInvalidLink(false);
         setMode("update-password");
+        window.history.replaceState({}, document.title, location.pathname);
+      } else if (event === "INITIAL_SESSION" &&
+                 new URLSearchParams(location.search).get("auth") === "update-password") {
+        // The SDK may deliver PASSWORD_RECOVERY immediately after INITIAL_SESSION.
+        invalidTimer = window.setTimeout(() => {
+          setInvalidLink(true);
+          window.history.replaceState({}, document.title, location.pathname);
+        }, 1500);
+      }
       if (event === "SIGNED_OUT") setMode(null);
+      if (event === "SIGNED_IN") setMode(old => old === "update-password" ? null : old);
     });
-    return () => data.subscription.unsubscribe();
+    return () => {
+      window.clearTimeout(slowTimer);
+      window.clearTimeout(invalidTimer);
+      data.subscription.unsubscribe();
+    };
   }, []);
   return (
     <div className="launch">
@@ -164,7 +190,21 @@ export default function Launch() {
               </p>
             </section>
             <section className="launch-card">
-              {!ready ? (
+              {offline && <p role="status">Sem internet. As informações desta página continuam disponíveis. Reconecte-se para confirmar alterações.</p>}
+              {invalidLink && (
+                <div role="alert">
+                  <p>Não conseguimos validar o link de recuperação.</p>
+                  <button className="secondary" onClick={() => { setInvalidLink(false); setMode("forgot"); }}>
+                    Pedir novo link
+                  </button>
+                </div>
+              )}
+              {!ready && slow ? (
+                <div role="alert">
+                  <p>O serviço de contas está demorando para responder.</p>
+                  <button className="secondary" onClick={() => location.reload()}>Tentar novamente</button>
+                </div>
+              ) : !ready ? (
                 <p role="status">Consultando sua conta…</p>
               ) : user && configured ? (
                 <Waitlist key={user.id} user={user} enabled={enabled} />
