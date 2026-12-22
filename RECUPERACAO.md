@@ -34,3 +34,5 @@ O GitHub cria o destino antes de inserir os dados de exemplo na origem. O teste 
 3. Se houver perda de dados, preservar a origem e restaurar em ambiente separado como descrito acima. Em caso de identidade ausente, recuperar o cadastro correto. Não criar contas substitutas nem desativar restrições para forçar a restauração.
 4. Com as três aberturas pausadas, executar `psql -X -v ON_ERROR_STOP=1 -f scripts/check-operations.sql`. Conferir acessos, fila, histórico, recibos e extratos contra fontes independentes. Investigar alertas antes da liberação. Não promover a base de teste.
 5. Registrar tempo até a recuperação e intervalo desde o último dado recuperável. Os ensaios com dados sintéticos não estabelecem metas reais de recuperação. A abertura requer armazenamento definido, teste independente de recuperação do Auth e decisão do responsável.
+
+Posições, autorizações de GPS e liberações de motoristas ficam fora da exportação. Depois da restauração, manter motoristas bloqueados até revalidar as evidências. Atendimentos interrompidos exigem análise individual.

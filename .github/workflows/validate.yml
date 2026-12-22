@@ -45,6 +45,7 @@ jobs:
             -f supabase/migrations/20261215_rpc_permissions.sql \
             -f supabase/migrations/20261216_operations.sql \
             -f supabase/migrations/20261217_launch_alerts.sql \
+            -f supabase/migrations/20261218_driver_tracking.sql \
             -f supabase/tests/rpc_permissions.sql \
             -f supabase/tests/launch_waitlist.sql \
             -f supabase/tests/driver_review.sql
@@ -143,6 +144,7 @@ jobs:
           set -eo pipefail
           psql -X -v ON_ERROR_STOP=1 -d restore_check -f supabase/tests/rpc_permissions.sql
           psql -X -v ON_ERROR_STOP=1 -d restore_check -f scripts/check-operations.sql
+          { echo 'begin;'; cat scripts/ride-fixture.sql supabase/tests/tracking.sql; } | psql -X -v ON_ERROR_STOP=1 -d restore_check
           { echo 'begin;'; cat scripts/ride-fixture.sql supabase/tests/operations.sql; } | psql -X -v ON_ERROR_STOP=1 -d restore_check
           { echo 'begin;'; cat scripts/ride-fixture.sql supabase/tests/rides.sql; } |
             psql -X -v ON_ERROR_STOP=1 -d restore_check

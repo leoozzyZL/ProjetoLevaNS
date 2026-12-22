@@ -16,3 +16,9 @@ select fixture_id(i),case when i<=2 then 'passenger' else 'driver' end,now()+int
 insert into leva_private.ride_quotes(id,passenger,origin,destination,meters,seconds,fare_cents,fee_cents,commission_cents,tariff_version,issued_at,expires_at)
 select fixture_id(i),fixture_id(case when i=12 then 2 else 1 end),'Origem teste','Destino teste',1234,456,1234,100,45,'fixture',now()-interval '1 hour',
 case when i=14 then now()-interval '1 minute' else now()+interval '1 hour' end from generate_series(11,15) i;
+
+insert into leva_private.driver_candidates(account) select fixture_id(i) from generate_series(3,5) i;
+insert into leva_private.driver_reviews(account,status,reviewer,decided)
+ select fixture_id(i),'advance',fixture_id(1),now() from generate_series(3,5) i;
+insert into leva_private.driver_checks(account,verification_id,identity_ok,licence_ok,vehicle_ok,expires_at)
+ select fixture_id(i),gen_random_uuid(),true,true,true,now()+interval '1 day' from generate_series(3,5) i;

@@ -10,9 +10,15 @@ const labels = {
   decline:
     "O pré-cadastro não avançou. Para solicitar revisão, use o contato de privacidade abaixo.",
 };
+const checks = {
+  valid: "Identidade, CNH e veículo com verificação válida. A operação comercial continua fechada.",
+  revoked: "Verificação revogada. Entre em contato com a equipe antes de dirigir.",
+  expired: "Verificação vencida. Solicite uma nova análise à equipe.",
+  pending: labels.advance,
+};
 type View =
   | { mode: "none" }
-  | { mode: "driver"; status: keyof typeof labels }
+  | { mode: "driver"; status: keyof typeof labels; verification?: keyof typeof checks }
   | { mode: "review"; items: Item[] }
   | { mode: "setup" }
   | { mode: "challenge"; factor: string };
@@ -115,7 +121,7 @@ export default function DriverReview({ enabled }: { enabled: boolean }) {
       </h2>
       {state?.mode === "driver" && (
         <>
-          <p role="status">{labels[state.status]}</p>
+          <p role="status">{state.status === "advance" ? checks[state.verification ?? "pending"] : labels[state.status]}</p>
           {state.status === "new" &&
             (enabled ? (
               <button className="primary" disabled={busy} onClick={() => sync("submit")}>

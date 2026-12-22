@@ -67,7 +67,7 @@ A migração `20261213_rides.sql` é exclusiva do projeto de lançamento. O serv
 
 ## Permissões das funções de lançamento
 
-As sete entradas públicas usam os privilégios de quem faz a chamada. Visitantes só consultam `natal_launch_status()`. As seis operações adicionais exigem sessão ativa e aplicam as regras de cada conta. O perfil técnico `service_role` não recebe execução dessas rotinas.
+As oito entradas públicas usam os privilégios de quem faz a chamada. Visitantes só consultam `natal_launch_status()`. As sete operações adicionais exigem sessão ativa e aplicam as regras de cada conta. O perfil técnico `service_role` não recebe execução dessas rotinas.
 
 Mantenha `leva_private` fora dos esquemas expostos pela Data API. Os corpos SQL com RETURN vinculam as funções internas durante a migração. Os perfis recebem EXECUTE apenas para os corpos necessários, sem USAGE no esquema privado. Não conceder USAGE para resolver falhas de acesso. Verificar a matriz de permissões antes e depois da restauração com `supabase/tests/rpc_permissions.sql` no ambiente descartável.
 
@@ -93,3 +93,14 @@ Use `select leva_private.launch_alerts();` com credencial de operador. A rotina 
 - Esta proteção atua na gravação. Solicitações HTTP, consultas, autenticação e erros revertidos ainda consomem recursos. Verificar picos nos logs da API e do Auth antes de abrir o serviço. Evitar bloquear redes compartilhadas sem validar o tráfego.
 - `review_30d` conta registros de auditoria com 720 horas ou mais, inclusive. Revisar finalidade, necessidade, incidentes em aberto e cópias antes de determinar o prazo de descarte. Nenhuma exclusão, anonimização ou exportação automática. O período de revisão não altera a retenção de registros financeiros, logs do provedor ou backups.
 - O alerta local do chat depende do aplicativo aberto, da máquina disponível e da conexão com o Supabase. Para operação contínua, validar um monitor independente e testar o recebimento com um incidente controlado antes do lançamento.
+
+## Verificação, Pix e localização
+
+O pré-cadastro de motorista só permite avançar para revisão. Para receber ofertas, aceitar, chegar e iniciar, a conta precisa de cadastro operacional ativo, pré-cadastro aprovado e verificações vigentes de identidade, CNH e veículo. Apenas um processo interno autorizado pode alimentar `leva_private.driver_checks`. A referência UUID deve identificar uma verificação independente. Não inserir números de documentos, fotos ou segredos. Uma revogação preserva a possibilidade de cancelar ou finalizar a corrida em andamento. A tabela registra a decisão do verificador e não consulta órgãos oficiais.
+
+Os adaptadores em `server/sandbox.mjs` não fazem parte do navegador. Para testes locais sem conta, executar `pnpm test`. Os testes usam respostas simuladas. Para homologação externa, usar ambientes e credenciais de teste separados e injetar a chave no servidor. Não usar variáveis VITE, o banco comercial, documentos reais ou mídias pessoais.
+
+- Didit cria sessões de cenário predefinido com referência fictícia e devolve o identificador. O retorno não aprova motoristas. A verificação de CNH válida, veículo e resultado final ainda exige integração específica.
+- Asaas utiliza cliente de teste, reserva do banco descartável, Pix e consulta de pagamento pela API. Usar sandboxStore com um pool PostgreSQL exclusivo de teste em modo autocommit. Uma resposta incerta requer conciliação pela referência antes de qualquer nova emissão. O adaptador não faz saques, reembolsos, repasses ou cobranças comerciais. Antes da operação, tratar eventos assinados, estornos, contestação e recuperação de IDs ausentes.
+
+A RPC `natal_tracking` atende somente os participantes de uma viagem aceita, na chegada ou em andamento. A página consulta o estado a cada 30 segundos sem viagem e cerca de cinco segundos durante o trajeto. O condutor inicia o GPS por ação explícita, com a página visível. Um novo compartilhamento invalida o anterior. O servidor mantém apenas o último ponto e deixa de exibi-lo em 30 segundos. A interrupção confirmada, revogação do parecer ou fim da corrida remove a posição. Em queda de rede o registro pode permanecer no banco até o encerramento. O mapa externo é carregado por opção do passageiro. O GPS informado pelo navegador não comprova identidade, localização física ou ausência de fraude. Não há rastreamento em segundo plano.

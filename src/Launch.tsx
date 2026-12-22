@@ -1,3 +1,4 @@
+import LiveTracking from "./components/LiveTracking";
 import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
 import AuthDialog, { type AccountRole, type AuthMode } from "./components/AuthDialog";
@@ -241,6 +242,7 @@ export default function Launch() {
           </div>
         </div>
         {user?.email_confirmed_at && configured && <DriverReview key={user.id} enabled={enabled} />}
+        {user?.email_confirmed_at && configured && <LiveTracking key={user.id} />}
         <section className="launch-info">
           <h2>Perguntas frequentes</h2>
           <details>
@@ -261,7 +263,7 @@ export default function Launch() {
               <>
                 {" "}
                 Se você solicitar a análise de motorista, a equipe autorizada verá seu nome e
-                registrará a decisão. A inscrição no aviso de Natal é opcional e pode ser cancelada
+                registrará a decisão. Durante uma viagem, o motorista pode compartilhar a posição com o passageiro. Guardamos o último ponto até o fim da viagem ou a interrupção confirmada. A inscrição no aviso de Natal é opcional e pode ser cancelada
                 nesta página. Registramos identificadores internos, ações e horários para investigar
                 falhas e prevenir abusos. Para consultar, corrigir ou solicitar exclusão dos dados, fale com{" "}
                 {operator} pelo e-mail <a href={"mailto:" + contact}>{contact}</a>.
