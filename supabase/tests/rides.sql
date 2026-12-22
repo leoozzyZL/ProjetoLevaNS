@@ -53,6 +53,10 @@ do $$declare r uuid:=current_setting('fixture.ride')::uuid; begin
  perform pg_temp.expect_error('select natal_trip(''start'',current_setting(''fixture.ride'')::uuid,fixture_id(116))','temporarily locked');
 end$$;
 reset role;
+do $$begin
+ assert (leva_private.operation_health()->>'pin_failures_15m')::int>=5;
+ assert (leva_private.operation_health()->>'locked_trips')::int=1;
+end $$;
 update leva_private.ride_boarding set locked_until=now()-interval '1 minute';
 update leva_private.ride_gate set accepting=false;
 set local role authenticated;

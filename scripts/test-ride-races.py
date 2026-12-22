@@ -111,3 +111,13 @@ for kind in ('capture', 'refund'):
 assert sql("select count(*) from leva_private.payment_ledger") == '2'
 assert sql("select sum(amount) from leva_private.payment_ledger") == '0'
 print("One dispatch, one capture, one full reversal under contention")
+
+# Both sessions try to consume the last slot in the same account window.
+consume = "select leva_private.count_action(fixture_id(2),'join',3)"
+sql(consume)
+sql(consume)
+results = race("action_limits where account=fixture_id(2) and scope='join'", [consume, consume])
+assert sum(rc == 0 for rc, _, _ in results) == 1, results
+assert sum('action limit reached' in err for _, _, err in results) == 1, results
+assert sql("select hits from leva_private.action_limits where account=fixture_id(2) and scope='join'") == '3'
+print("Last action slot consumed only once")

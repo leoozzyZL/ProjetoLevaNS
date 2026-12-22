@@ -70,3 +70,16 @@ A migração `20261213_rides.sql` é exclusiva do projeto de lançamento. O serv
 As sete entradas públicas usam os privilégios de quem faz a chamada. Visitantes só consultam `natal_launch_status()`. As seis operações adicionais exigem sessão ativa e aplicam as regras de cada conta. O perfil técnico `service_role` não recebe execução dessas rotinas.
 
 Mantenha `leva_private` fora dos esquemas expostos pela Data API. Os corpos SQL com RETURN vinculam as funções internas durante a migração. Os perfis recebem EXECUTE apenas para os corpos necessários, sem USAGE no esquema privado. Não conceder USAGE para resolver falhas de acesso. Verificar a matriz de permissões antes e depois da restauração com `supabase/tests/rpc_permissions.sql` no ambiente descartável.
+
+## Auditoria e monitoramento do pré-lançamento
+
+A equipe autorizada pode consultar `select leva_private.operation_health();` no SQL Editor. Para uma checagem com código de saída, use `psql -X -w -v ON_ERROR_STOP=1 -f scripts/check-operations.sql` com PGSERVICE protegido. O teste no GitHub usa somente o banco descartável. Nenhuma notificação externa ou consulta periódica ao banco comercial está habilitada.
+
+- Enquanto o lançamento estiver fechado, investigar qualquer abertura ou ausência de uma das três chaves. Revisar esse critério antes de abrir o serviço.
+- Verificar cinco erros de PIN em 15 minutos ou qualquer bloqueio ativo. Não solicitar o PIN do passageiro. Investigar pedidos sem resposta há 10 minutos sem cancelar automaticamente.
+- Contas ausentes após a conclusão e reservas sem confirmação há 15 minutos exigem conciliação. Manter o envio suspenso e não repetir cobranças.
+- Nos logs do PostgreSQL, filtrar por `leva_failure` para falhas de lista, análises e comandos de corrida. O marcador traz a operação e o SQLSTATE. `42501` indica acesso negado, `PT429` indica limite e `P0001` inclui recusas por regra de negócio. `leva_limit` indica a operação limitada. Não exportar logs completos com informações do servidor.
+
+Os limites iniciais por conta em janelas de um minuto são três entradas na lista, cinco novos recibos de solicitação de corrida, 30 recusas e 30 decisões de análise. Somente gravações confirmadas contam. Saída da lista, cancelamento e encerramento de viagens permanecem livres. Leituras, tentativas revertidas e ataques distribuídos ainda exigem proteção na entrada da API.
+
+O histórico privado `leva_private.action_log` guarda horário, identificadores internos, login técnico, área e evento. Ações diretas de banco podem ter ator nulo e login compartilhado. Para corridas, consultar também `ride_events`. O histórico bloqueia alterações ordinárias, mas administradores do banco podem alterar sua proteção. Antes de abrir, definir retenção, descarte controlado, acesso individual dos operadores e destino dos alertas.

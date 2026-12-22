@@ -22,3 +22,5 @@ Após a migração de corridas, o arquivo local também inclui participantes, co
 ## Financeiro
 
 A seleção de tabelas inclui contas por corrida, reservas, lançamentos e recibos de eventos. A permissão de cobrar fica fora da cópia. Restaurar em base vazia com pagamentos bloqueados. Conferir os lançamentos e conciliar com o provedor inclusive o período após a cópia. Uma reserva ausente na cópia não prova que a cobrança não ocorreu. Nunca reenviar automaticamente.
+
+A rotina de cópia inclui o histórico de auditoria e exclui contadores temporários de uso. A restauração em base vazia preserva os identificadores históricos e pode gerar registros adicionais das próprias inserções. Conferir os registros originais por identificador. O teste de recuperação reinicializa apenas dados sintéticos em CI. Não executar essa limpeza no banco comercial.

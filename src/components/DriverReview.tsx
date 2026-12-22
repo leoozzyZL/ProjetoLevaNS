@@ -38,6 +38,11 @@ export default function DriverReview({ enabled }: { enabled: boolean }) {
       const req = supabase.rpc("natal_review", { action, application: application ?? null });
       const { data, error } = await (signal ? req.abortSignal(signal) : req);
       if (signal?.aborted) return;
+      if (error?.code === "PT429") {
+        setDecision(null);
+        setError("Limite de análises atingido. Aguarde um minuto e atualize a fila.");
+        return;
+      }
       if (error || !data) throw error;
       setDecision(null);
       setState(data);

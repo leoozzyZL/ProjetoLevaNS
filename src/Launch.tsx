@@ -27,6 +27,10 @@ function Waitlist({ user, enabled }: { user: User; enabled: boolean }) {
       const request = supabase.rpc("natal_waitlist", { action });
       const { data, error } = await (signal ? request.abortSignal(signal) : request);
       if (signal?.aborted) return;
+      if (error?.code === "PT429") {
+        setError("Muitas inscrições seguidas. Aguarde um minuto antes de entrar novamente.");
+        return;
+      }
       if (error?.code === "P0001" && error.message === "registration paused") {
         setError("Novas inscrições estão pausadas. Consulte sua inscrição a qualquer momento.");
         setJoined(null);
@@ -75,7 +79,7 @@ function Waitlist({ user, enabled }: { user: User; enabled: boolean }) {
       </p>
       <p>
         Guardamos o identificador da conta, a data e a versão do aviso. Ao sair, removemos sua
-        inscrição.
+        inscrição. Mantemos um registro de segurança da entrada e da saída com o identificador da conta e a data.
       </p>
       <div role="status">{pending ? "Consultando a lista…" : message}</div>
       {error && <p role="alert">{error}</p>}
@@ -218,7 +222,8 @@ export default function Launch() {
                 {" "}
                 Se você solicitar a análise de motorista, a equipe autorizada verá seu nome e
                 registrará a decisão. A inscrição no aviso de Natal é opcional e pode ser cancelada
-                nesta página. Para consultar, corrigir ou solicitar exclusão dos dados, fale com{" "}
+                nesta página. Registramos identificadores internos, ações e horários para investigar
+                falhas e prevenir abusos. Para consultar, corrigir ou solicitar exclusão dos dados, fale com{" "}
                 {operator} pelo e-mail <a href={"mailto:" + contact}>{contact}</a>.
               </>
             )}

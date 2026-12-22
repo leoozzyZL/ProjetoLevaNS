@@ -20,7 +20,7 @@ pg_dump --no-password --format=custom --data-only --strict-names \
   --table=leva_private.driver_reviews --table=leva_private.ride_members \
   --table=leva_private.ride_quotes --table=leva_private.rides --table=leva_private.ride_events \
   --table=leva_private.ride_bills --table=leva_private.charge_intents \
-  --table=leva_private.payment_ledger --table=leva_private.payment_receipts |
+  --table=leva_private.payment_ledger --table=leva_private.payment_receipts --table=leva_private.action_log |
   gpg --batch --no-auto-key-locate --trust-model always --encrypt --recipient "$BACKUP_RECIPIENT" > "$partial"
 [[ -s $partial ]]
 file="$out/levanos-$(date -u +%Y%m%dT%H%M%SZ)-${partial##*-}.dump.gpg"
