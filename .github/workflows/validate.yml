@@ -23,7 +23,7 @@ jobs:
     runs-on: ubuntu-latest
     services:
       postgres:
-        image: postgres:16
+        image: postgres:17
         env:
           POSTGRES_PASSWORD: ci-only
         ports:
@@ -70,7 +70,8 @@ jobs:
           update leva_private.registration set accepting=false;
           SQL
           createdb restore_check
-          pg_dump -Fc -d postgres | pg_restore --exit-on-error -d restore_check
+          docker exec "${{ job.services.postgres.id }}" pg_dump -U postgres -Fc -d postgres |
+            docker exec -i "${{ job.services.postgres.id }}" pg_restore -U postgres --exit-on-error -d restore_check
           psql -v ON_ERROR_STOP=1 -d restore_check <<'SQL'
           do $$ begin
             assert public.natal_launch_status()='paused';
