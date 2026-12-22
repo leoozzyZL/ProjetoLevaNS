@@ -21,7 +21,10 @@ export async function checkSandbox(key, request = fetch, onVerified = () => {}) 
   if (customer.name !== name || customer.deleted || !/^cus_[a-zA-Z0-9_-]+$/.test(customer.id))
     return "unmatched";
   const verified = () => {
-    onVerified(customer.id);
+    onVerified(
+      customer.id,
+      /^\d{11}(?:\d{3})?$/.test(String(customer.cpfCnpj ?? "").replace(/[.\/-]/g, "")),
+    );
     return "verified";
   };
   if (customer.notificationDisabled === true) return verified();

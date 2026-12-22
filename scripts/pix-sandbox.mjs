@@ -16,6 +16,11 @@ let origin,
   report = null;
 
 const labels = {
+  document:
+    "Falta CPF ou CNPJ de teste no cadastro do passageiro no Sandbox. Corrija o cadastro antes de continuar. Nenhuma cobrança solicitada.",
+  review:
+    "A consulta não identificou uma única cobrança. Emissão bloqueada. Confira o histórico do Asaas.",
+  qrError: "Não foi possível validar o QR Code. Consulte a cobrança existente no Sandbox.",
   wrongKey: "Use a chave de API do Sandbox, iniciada por $aact_hmlg_.",
   denied: "A API recusou o acesso. Confira a chave de teste.",
   unavailable: "Não foi possível consultar o cliente.",
@@ -86,7 +91,14 @@ const server = createServer(async (req, res) => {
       console.log("Pix:", step),
     );
   } catch (error) {
-    report = { state: "error" };
+    report = {
+      state:
+        error.message === "Review existing reservation"
+          ? "review"
+          : ["Invalid QR", "Missing Pix payload"].includes(error.message)
+            ? "qrError"
+            : "error",
+    };
     console.log(
       /^Sandbox HTTP [0-9]{3}$/.test(error.message)
         ? error.message

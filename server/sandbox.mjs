@@ -76,25 +76,40 @@ export function sandboxPix({ apiKey, customer, db }, fetcher = fetch) {
       status: payment.status,
     };
   }
+  async function issue(ref) {
+    const payment = await call(fetcher, host, headers, {
+      billingType: "PIX",
+      customer,
+      value: ref.amount_cents / 100,
+      externalReference: ref.key,
+      dueDate: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
+    });
+    return qrFor(payment, ref);
+  }
   return {
     async create(ride) {
       const ref = await reserve(ride);
       if (ref.dispatch !== true) return { status: "reconcile" };
-      const payment = await call(fetcher, host, headers, {
-        billingType: "PIX",
-        customer,
-        value: ref.amount_cents / 100,
-        externalReference: ref.key,
-        dueDate: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
-      });
-      return qrFor(payment, ref);
+      return issue(ref);
     },
-    async recover(ride) {
+    async recover(ride, claimRejected) {
       const ref = await db.lookup(ride, provider);
       const url = new URL(host);
       url.searchParams.set("externalReference", ref.key);
       url.searchParams.set("limit", "2");
       const found = await call(fetcher, url.href, headers);
+      if (
+        claimRejected &&
+        found.hasMore === false &&
+        found.totalCount === 0 &&
+        Array.isArray(found.data) &&
+        found.data.length === 0 &&
+        ref.key &&
+        ref.currency === "BRL" &&
+        ref.amount_cents === 1334 &&
+        (await claimRejected(ref.key))
+      )
+        return issue(ref);
       if (found.hasMore || found.data?.length !== 1) throw new Error("Review existing reservation");
       return qrFor(found.data[0], ref);
     },

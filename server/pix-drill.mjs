@@ -33,6 +33,9 @@ export async function openLedger(folder) {
         update leva_private.payment_gate set accepting=true;
         commit;`);
     }
+    await pg.exec(
+      "alter table public.drill_ready add column if not exists rejected_reference text, add column if not exists rejected_customer text",
+    );
     return pg;
   } catch (error) {
     await pg.close();
@@ -41,15 +44,32 @@ export async function openLedger(folder) {
 }
 
 export async function runDrill(pg, key, request = fetch, progress = () => {}) {
-  let customer;
-  const check = await checkSandbox(key, request, (id) => {
+  let customer, documented;
+  const check = await checkSandbox(key, request, (id, hasDocument) => {
     customer = id;
+    documented = hasDocument;
   });
   if (check !== "verified") return { state: check };
-  const pix = sandboxPix({ apiKey: key, customer, db: sandboxStore(pg) }, request);
+  if (!documented) return { state: "document" };
+  const db = sandboxStore(pg);
+  const pix = sandboxPix({ apiKey: key, customer, db }, request);
   progress("reserve");
   let payment = await pix.create(ride);
-  if (payment.status === "reconcile") payment = await pix.recover(ride);
+  if (payment.status === "reconcile") {
+    progress("lookup");
+    payment = await pix.recover(ride, async (reference) => {
+      // Only an operator can mark a proven refusal in the local ledger.
+      // Consume before POST, even if the network subsequently times out.
+      const claim = await pg.query(
+        `update public.drill_ready set rejected_reference=null
+         where rejected_reference=$1 and rejected_customer=$2 and not confirmation_sent
+         and not exists(select 1 from leva_private.payment_ledger)
+         returning id`,
+        [reference, customer],
+      );
+      return claim.rows.length === 1;
+    });
+  }
   const { id, payload, encodedImage } = payment;
   if (
     !/^iVBORw0KGgo[A-Za-z0-9+/=]+$/.test(encodedImage ?? "") ||
