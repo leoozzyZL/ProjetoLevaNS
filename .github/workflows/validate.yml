@@ -71,6 +71,13 @@ jobs:
           update leva_private.registration set accepting=true;
           insert into auth.users(id,email_confirmed_at) values ('00000000-0000-4000-8000-000000000099',now());
           insert into leva_private.natal_waitlist(account) values ('00000000-0000-4000-8000-000000000099');
+          insert into leva_private.ride_members(account,kind,valid_until,suspended)
+            select account,'passenger',now(),true from leva_private.natal_waitlist;
+          insert into leva_private.ride_quotes(passenger,origin,destination,meters,seconds,fare_cents,fee_cents,commission_cents,tariff_version,expires_at)
+            select account,'A','B',100,60,1100,100,55,'test',now()+interval '1 hour' from leva_private.ride_members;
+          insert into leva_private.rides(quote,passenger,phase) select id,passenger,'cancelled' from leva_private.ride_quotes;
+          insert into leva_private.ride_events(actor,request_id,action,target,ride,outcome)
+            select passenger,gen_random_uuid(),'cancel',id,id,phase from leva_private.rides;
           update leva_private.registration set accepting=false;
           SQL
           createdb restore_check
@@ -83,6 +90,14 @@ jobs:
             assert (select count(*) from leva_private.natal_waitlist) = 1;
             assert not has_table_privilege('anon','leva_private.natal_waitlist','select');
           end $$;
+          do $$ begin
+            assert (select count(*) from leva_private.ride_events e join leva_private.rides r on e.ride=r.id
+              join leva_private.ride_quotes q on r.quote=q.id where e.outcome='cancelled' and q.fare_cents=1100)=1;
+            assert not (select accepting from leva_private.ride_gate);
+          end $$;
+          delete from leva_private.ride_events;
+          delete from leva_private.rides;
+          delete from leva_private.ride_quotes;
           delete from auth.users where id='00000000-0000-4000-8000-000000000099';
           SQL
           psql -v ON_ERROR_STOP=1 -d restore_check -f supabase/tests/launch_waitlist.sql

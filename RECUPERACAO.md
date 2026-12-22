@@ -14,3 +14,7 @@ Uma única transação de leitura do pg_dump exporta as linhas da lista, dos can
 4. Após aprovação, definir BACKUP_DIR, BACKUP_RECIPIENT (40 caracteres hexadecimais) e PGSERVICE no ambiente protegido do operador. Executar `bash scripts/backup-launch.sh --local-encrypted`. O script gera somente o arquivo .dump.gpg e falha se a exportação ou a criptografia falhar.
 5. Em máquina de recuperação isolada, restaurar o Auth, aplicar as migrações e manter a lista pausada. Usar uma base vazia para os dados da aplicação. Verificar o conteúdo com `gpg --decrypt arquivo.dump.gpg | pg_restore --list`. Para restaurar, usar `gpg --decrypt arquivo.dump.gpg | pg_restore --single-transaction --exit-on-error --data-only -d BASE_ISOLADA`, com pipefail ativo. Reconciliar contagens, exclusões e referências. Reautorizar revisores apenas após verificação humana.
 6. Validar o funcionamento com contas controladas antes de abrir. O teste do GitHub utiliza apenas dados e chave temporários. Nunca executar scripts/test-backup.sh em infraestrutura real.
+
+## Viagens
+
+Após a migração de corridas, o arquivo local também inclui participantes, cotações, corridas e eventos. Os endereços são dados pessoais. A rotina continua desligada. Não inclui os PINs, as ofertas transitórias ou a autorização de abertura. Nunca reativar viagens automaticamente após uma restauração. Manter o serviço fechado, revisar a elegibilidade dos participantes e reconciliar cada atendimento pendente por um procedimento de suporte antes da retomada. Não apagar o histórico para liberar uma nova corrida.
