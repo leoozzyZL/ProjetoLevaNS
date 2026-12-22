@@ -42,6 +42,8 @@ jobs:
             -f supabase/migrations/20261212_driver_review.sql \
             -f supabase/migrations/20261213_rides.sql \
             -f supabase/migrations/20261214_finance.sql \
+            -f supabase/migrations/20261215_rpc_permissions.sql \
+            -f supabase/tests/rpc_permissions.sql \
             -f supabase/tests/launch_waitlist.sql \
             -f supabase/tests/driver_review.sql
         env:
@@ -112,6 +114,7 @@ jobs:
           PGPASSWORD: ci-only
         run: |
           set -eo pipefail
+          psql -X -v ON_ERROR_STOP=1 -d restore_check -f supabase/tests/rpc_permissions.sql
           { echo 'begin;'; cat scripts/ride-fixture.sql supabase/tests/rides.sql; } |
             psql -X -v ON_ERROR_STOP=1 -d restore_check
           python3 scripts/test-ride-races.py
