@@ -1,0 +1,16 @@
+# Recuperação do pré-lançamento
+
+A rotina está desligada. Não há agendamento, upload ou descarte automático. O script é um complemento à recuperação do Supabase, não uma cópia completa. A demonstração usa outro banco.
+
+## O que é preservado
+
+Uma única transação de leitura do pg_dump exporta as linhas da lista, dos candidatos e das análises, inclusive decisões e identificadores. Não copia e-mails do Auth, credenciais, sessões, fatores MFA, permissões de revisores, configuração de abertura nem arquivos de Storage. É obrigatório ter um procedimento independente para recuperar o Auth com os mesmos identificadores. A configuração inicial da lista é fechada.
+
+## Antes de ligar
+
+1. Escolher armazenamento privado, responsável pela recuperação, prazo de retenção e cópia externa. Validar com o operador como cumprir solicitações de exclusão também nas restaurações.
+2. Usar PostgreSQL 17 ou compatível e GnuPG. Configurar PGSERVICE para o banco correto com TLS verificado, senha fora do Git e acesso limitado à leitura das tabelas exportadas. Confirmar acesso a todas as linhas apesar de RLS. Não alterar políticas públicas para realizar cópias.
+3. Importar somente a chave pública de recuperação. Verificar sua impressão digital por um canal independente. A chave privada deve permanecer separada. Preparar uma pasta local de modo 700, sem sincronização automática, fora do projeto.
+4. Após aprovação, definir BACKUP_DIR, BACKUP_RECIPIENT (40 caracteres hexadecimais) e PGSERVICE no ambiente protegido do operador. Executar `bash scripts/backup-launch.sh --local-encrypted`. O script gera somente o arquivo .dump.gpg e falha se a exportação ou a criptografia falhar.
+5. Em máquina de recuperação isolada, restaurar o Auth, aplicar as migrações e manter a lista pausada. Usar uma base vazia para os dados da aplicação. Verificar o conteúdo com `gpg --decrypt arquivo.dump.gpg | pg_restore --list`. Para restaurar, usar `gpg --decrypt arquivo.dump.gpg | pg_restore --single-transaction --exit-on-error --data-only -d BASE_ISOLADA`, com pipefail ativo. Reconciliar contagens, exclusões e referências. Reautorizar revisores apenas após verificação humana.
+6. Validar o funcionamento com contas controladas antes de abrir. O teste do GitHub utiliza apenas dados e chave temporários. Nunca executar scripts/test-backup.sh em infraestrutura real.

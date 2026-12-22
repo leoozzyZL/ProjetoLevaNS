@@ -36,9 +36,12 @@ jobs:
       - run: |
           psql -h localhost -U postgres -v ON_ERROR_STOP=1 \
             -f scripts/test-db.sql \
+            -f scripts/review-test-db.sql \
             -f supabase/migrations/20261208_launch_waitlist.sql \
             -f supabase/migrations/20261211_registration_gate.sql \
-            -f supabase/tests/launch_waitlist.sql
+            -f supabase/migrations/20261212_driver_review.sql \
+            -f supabase/tests/launch_waitlist.sql \
+            -f supabase/tests/driver_review.sql
         env:
           PGPASSWORD: ci-only
       - name: Teste isolado das viagens acadêmicas
@@ -72,6 +75,7 @@ jobs:
           createdb restore_check
           docker exec "${{ job.services.postgres.id }}" pg_dump -U postgres -Fc -d postgres |
             docker exec -i "${{ job.services.postgres.id }}" pg_restore -U postgres --exit-on-error -d restore_check
+          bash scripts/test-backup.sh
           psql -v ON_ERROR_STOP=1 -d restore_check <<'SQL'
           do $$ begin
             assert public.natal_launch_status()='paused';
@@ -81,3 +85,4 @@ jobs:
           delete from auth.users where id='00000000-0000-4000-8000-000000000099';
           SQL
           psql -v ON_ERROR_STOP=1 -d restore_check -f supabase/tests/launch_waitlist.sql
+          psql -v ON_ERROR_STOP=1 -d restore_check -f supabase/tests/driver_review.sql

@@ -38,3 +38,11 @@ A [Lei Federal 13.640/2018](https://www.planalto.gov.br/ccivil_03/_ato2015-2018/
 
 O teste de CI cria e restaura dados sintéticos em PostgreSQL temporário. Não copia dados hospedados.
 Antes de abrir a lista, definir responsável, destino criptografado fora do repositório, frequência, retenção e tolerância à perda de dados. Validar uma restauração em projeto isolado com a lista fechada, verificando identidades do Auth, referências da lista, acesso anônimo negado, login, cancelamento e exclusão. Registrar o horário da última cópia e o tempo de recuperação. Não guardar exportações, senhas ou chaves no Git.
+
+## Análise de motoristas
+
+Após a migração de controle de cadastros, aplicar `20261212_driver_review.sql` no projeto de lançamento. A inscrição como motorista registra somente a intenção no momento do cadastro. A solicitação é voluntária e separada da lista de e-mail. Avançar significa que a pessoa pode passar à verificação documental, sem liberar viagens. Não usar esse resultado para autorizar trabalho, repasses ou coleta de documentos.
+
+O operador deve verificar presencialmente ou por canal confiável a identidade de um revisor com conta confirmada antes de registrar o UUID em leva_private.reviewers (coluna account). Sem fator vinculado, o convite permite somente configurar o autenticador. Após o revisor confirmar o TOTP, o operador confere a titularidade e associa o UUID do fator verificado da mesma conta na coluna factor. Nenhuma elevação usa o nome ou e-mail público do site. Remover a autorização revoga o acesso na próxima consulta. Registrar responsáveis e revisar acessos periodicamente.
+
+Para as cópias locais, ver [RECUPERACAO.md](RECUPERACAO.md).

@@ -125,3 +125,38 @@
     font-size: 0.875rem;
   }
 }
+.launch .review-panel {
+  padding-bottom: 0;
+  line-height: 1.65;
+}
+.review-panel article {
+  background: #f3f8fe;
+  border-radius: 16px;
+  padding: 22px;
+  margin: 20px 0;
+}
+.review-panel button {
+  margin: 12px 12px 12px 0;
+  min-height: 44px;
+}
+.review-panel .secondary {
+  background: #e4f0ff;
+  color: #092d59;
+}
+.review-panel small,
+.review-panel input {
+  display: block;
+}
+.review-panel input {
+  border: 1px solid #647d99;
+  padding: 12px;
+  border-radius: 10px;
+  max-width: 100%;
+}
+.review-panel [role="alert"] {
+  color: #982c13;
+}
+.review-panel img {
+  background: white;
+  padding: 10px;
+}

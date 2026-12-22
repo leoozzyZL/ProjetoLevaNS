@@ -3,6 +3,7 @@ import type { User } from "@supabase/supabase-js";
 import AuthDialog, { type AccountRole, type AuthMode } from "./components/AuthDialog";
 import AccessibilityPanel from "./components/AccessibilityPanel";
 import { supabase } from "./lib/supabase";
+import DriverReview from "./components/DriverReview";
 import "./launch.css";
 
 const audiences: Record<AccountRole, string> = {
@@ -195,6 +196,7 @@ export default function Launch() {
             </section>
           </div>
         </div>
+        {user?.email_confirmed_at && configured && <DriverReview key={user.id} enabled={enabled} />}
         <section className="launch-info">
           <h2>Perguntas frequentes</h2>
           <details>
@@ -214,9 +216,10 @@ export default function Launch() {
             {configured && (
               <>
                 {" "}
-                A inscrição no aviso de Natal é opcional e pode ser cancelada nesta página. Para
-                consultar, corrigir ou solicitar exclusão dos dados, fale com {operator} pelo e-mail{" "}
-                <a href={"mailto:" + contact}>{contact}</a>.
+                Se você solicitar a análise de motorista, a equipe autorizada verá seu nome e
+                registrará a decisão. A inscrição no aviso de Natal é opcional e pode ser cancelada
+                nesta página. Para consultar, corrigir ou solicitar exclusão dos dados, fale com{" "}
+                {operator} pelo e-mail <a href={"mailto:" + contact}>{contact}</a>.
               </>
             )}
           </details>

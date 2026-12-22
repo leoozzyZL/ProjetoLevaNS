@@ -21,3 +21,10 @@ logs/
 /node_modules
 /dist-demo/
 /entregas/
+
+# Never track exports or keys
+*.dump
+*.gpg
+*.pgpass
+*.asc
+*.pem
