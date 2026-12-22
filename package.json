@@ -4,6 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
+    "pix:sandbox": "node scripts/pix-sandbox.mjs",
     "dev": "vite",
     "build": "node scripts/check-release.mjs && vite build",
     "preview": "vite preview",
@@ -19,6 +20,7 @@
     "react-dom": "^19.0.0"
   },
   "devDependencies": {
+    "@electric-sql/pglite": "0.6.4",
     "@tailwindcss/vite": "^4.0.0",
     "@types/leaflet": "1.9.21",
     "@types/node": "^22.0.0",

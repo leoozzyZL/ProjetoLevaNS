@@ -65,6 +65,17 @@ export function sandboxPix({ apiKey, customer, db }, fetcher = fetch) {
       throw new Error("Invalid reservation");
     return ref;
   }
+  async function qrFor(payment, ref) {
+    verify(payment, ref, customer, payment.id);
+    const qr = await call(fetcher, host + "/" + payment.id + "/pixQrCode", headers);
+    if (typeof qr.payload !== "string" || !qr.payload) throw new Error("Missing Pix payload");
+    return {
+      id: payment.id,
+      payload: qr.payload,
+      encodedImage: qr.encodedImage,
+      status: payment.status,
+    };
+  }
   return {
     async create(ride) {
       const ref = await reserve(ride);
@@ -76,10 +87,30 @@ export function sandboxPix({ apiKey, customer, db }, fetcher = fetch) {
         externalReference: ref.key,
         dueDate: new Date(Date.now() + 86400000).toISOString().slice(0, 10),
       });
-      verify(payment, ref, customer, payment.id);
-      const qr = await call(fetcher, host + "/" + payment.id + "/pixQrCode", headers);
-      if (typeof qr.payload !== "string" || !qr.payload) throw new Error("Missing Pix payload");
-      return { id: payment.id, payload: qr.payload };
+      return qrFor(payment, ref);
+    },
+    async recover(ride) {
+      const ref = await db.lookup(ride, provider);
+      const url = new URL(host);
+      url.searchParams.set("externalReference", ref.key);
+      url.searchParams.set("limit", "2");
+      const found = await call(fetcher, url.href, headers);
+      if (found.hasMore || found.data?.length !== 1) throw new Error("Review existing reservation");
+      return qrFor(found.data[0], ref);
+    },
+    async simulateReceipt(ride, id) {
+      if (!idPattern.test(id)) throw new Error("Invalid payment ID");
+      const ref = await db.lookup(ride, provider);
+      const current = await call(fetcher, host + "/" + id, headers);
+      verify(current, ref, customer, id);
+      if (current.status === "RECEIVED") return;
+      if (current.deleted || current.status !== "PENDING") throw new Error("Unexpected status");
+      await call(
+        fetcher,
+        "https://api-sandbox.asaas.com/v3/sandbox/payment/" + id + "/confirm",
+        headers,
+        {},
+      );
     },
     async reconcile(ride, id) {
       if (typeof id !== "string" || !idPattern.test(id)) throw new Error("Invalid payment ID");
