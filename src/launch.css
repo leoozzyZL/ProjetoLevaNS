@@ -176,3 +176,13 @@
 .passenger-pix textarea { width: 100%; min-height: 100px; }
 .passenger-pix button { min-height: 48px; }
 .passenger-pix [role="status"]:empty { display: none; }
+.passenger-pix article {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr);
+  gap: 12px;
+  padding: 20px 0;
+  border-top: 1px solid #bbd6ee;
+}
+.passenger-pix article h3 { font-weight: 750; font-size: 1.1rem; }
+.passenger-pix article > strong { font-size: 1.4rem; }
+.passenger-pix article > div { display:grid; gap:10px; }
