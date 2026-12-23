@@ -3,7 +3,7 @@ do $$
 declare f record; actor text; expected boolean;
 begin
  assert (select count(*) from pg_proc where pronamespace='public'::regnamespace
-   and proname like 'natal\_%')=8;
+   and proname like 'natal\_%')=9;
  foreach actor in array array['anon','authenticated','service_role'] loop
   assert not has_schema_privilege(actor,'leva_private','usage');
   assert not has_schema_privilege(actor,'leva_private','create');
@@ -16,7 +16,7 @@ begin
    end if;
    expected:= (actor='authenticated' and f.proname in
        ('natal_launch_status','natal_review','natal_waitlist','natal_trip',
-        'natal_current_trip','natal_driver_offers','natal_statement','natal_tracking'))
+        'natal_current_trip','natal_driver_offers','natal_statement','natal_tracking','natal_pix_wallet'))
        or (actor='anon' and f.proname='natal_launch_status');
    assert has_function_privilege(actor,f.oid,'execute')=expected,actor||' '||f.proname;
   end loop;

@@ -131,3 +131,18 @@ assert sum(rc == 0 for rc, _, _ in results) == 1, results
 assert sum('shared action limit reached' in err for _, _, err in results) == 1, results
 assert sql("select hits from leva_private.launch_budgets where scope='join'") == '1'
 print("Different accounts share the last slot safely")
+
+# Two browser tabs requesting the same available Sandbox balance.
+sql("""insert into leva_private.pix_wallets(id,account) values(fixture_id(5),fixture_id(5));
+ insert into public.pix_trips(ride,account,customer,label,fare,fee,phase,payment)
+ values(fixture_id(310),fixture_id(1),'cus_fixture','Test',1020,100,'pending','pay_fixture');
+ insert into leva_private.pix_splits(ride,wallet,commission) values(fixture_id(310),fixture_id(5),31);
+ update public.pix_trips set phase='received',received_at=now() where ride=fixture_id(310);""")
+results=race("pix_wallets where account=fixture_id(5)",[
+    f"""begin;set local role authenticated;select fixture_as(5);
+    select public.natal_pix_wallet(fixture_id({key}),989)->>'outcome';commit;"""
+    for key in [311,312]])
+assert all(rc==0 for rc,_,_ in results),results
+assert sorted(out for _,out,_ in results)==["changed","posted"],results
+assert sql("select sum(cents) from leva_private.pix_entries where wallet=fixture_id(5)")=="0"
+print("Two concurrent Sandbox withdrawals, exactly one debit")

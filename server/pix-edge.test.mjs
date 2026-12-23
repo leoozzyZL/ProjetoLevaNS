@@ -16,6 +16,16 @@ test("single invitation with public registration paused, no client table access"
     await assert.rejects(create(81, "a@example.org", "null"), /paused/);
     await assert.rejects(create(82, "b@example.org", "now()"), /paused/);
     await create(83, "a@example.org", "now()");
+    await pg.exec(
+      "insert into leva_private.pix_invitation(recipient,expires,driver) values('driver@example.org',now()+interval '1 hour',true)",
+    );
+    await assert.rejects(create(85, "driver@example.org", "null"), /paused/);
+    await create(86, "driver@example.org", "now()");
+    assert.equal(
+      (await pg.query("select account=fixture_id(86) as bound from leva_private.pix_wallets"))
+        .rows[0].bound,
+      true,
+    );
     await assert.rejects(create(84, "a@example.org", "now()"), /paused/);
     assert.deepEqual(
       (
