@@ -1,3 +1,4 @@
+import { watchPixStatus } from "../lib/pixRefresh";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 
@@ -46,13 +47,7 @@ export default function PassengerPix({ onPassword }: { onPassword: () => void })
   const { phase, image, payload } = payment;
   useEffect(() => {
     if (phase !== "pending" && phase !== "issuing") return;
-    let attempts = 0;
-    const timer = setInterval(() => {
-      if (document.hidden) return;
-      void query("status", true);
-      if (++attempts >= 36) clearInterval(timer);
-    }, 5000);
-    return () => clearInterval(timer);
+    return watchPixStatus(() => void query("status", true));
   }, [phase]);
   if (phase === "hidden") return null;
   return (
