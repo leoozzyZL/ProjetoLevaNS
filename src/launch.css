@@ -160,3 +160,19 @@
   background: white;
   padding: 10px;
 }
+.launch .passenger-pix {
+  max-width: 540px;
+  margin: auto;
+  border: 1px solid #bbd6ee;
+  line-height: 1.5;
+  grid-template-columns: minmax(0, 1fr);
+}
+.passenger-pix img {
+  margin: auto;
+  max-width: 100%;
+  height: auto;
+  filter: none !important;
+}
+.passenger-pix textarea { width: 100%; min-height: 100px; }
+.passenger-pix button { min-height: 48px; }
+.passenger-pix [role="status"]:empty { display: none; }
