@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
+import { journeyGate, watchJourney, confirmJourney } from "../lib/journeySync";
 import LiveTracking from "./LiveTracking";
 import DriverPix from "./DriverPix";
 import PassengerPix from "./PassengerPix";
@@ -59,27 +60,34 @@ export default function PixJourney({ onPassword }: { onPassword: () => void }) {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [offline, setOffline] = useState(false);
-  const writing = useRef(false);
-  const serial = useRef(0);
+  const [gate] = useState(journeyGate);
+  const [lastSync, setLastSync] = useState("");
+  const request = useRef<{ code: string; id: string; previous?: string } | null>(null);
   const sync = useCallback(
     async (cmd = "status", target?: string, route_code?: string, boarding?: string) => {
-      if (!supabase || writing.current) return;
+      if (!supabase) return;
       const write = cmd !== "status";
+      const job = gate.begin(write);
+      if (!job) return;
       if (write) {
-        writing.current = true;
         setBusy(true);
         setError("");
       }
-      const seq = ++serial.current;
+      let uncertain = false;
       try {
-        const { data: next, error: err } = await supabase.rpc("natal_pix_journey", {
-          cmd,
-          target,
-          route_code,
-          boarding,
-        });
-        if (seq !== serial.current) return;
+        const { data: next, error: err } = await supabase
+          .rpc("natal_pix_journey", {
+            cmd,
+            target,
+            route_code,
+            boarding,
+          })
+          .abortSignal(job.signal);
+        if (!job.current()) return;
         if (err) throw err;
+        if (next?.trip?.id !== request.current?.previous || cmd === "request")
+          request.current = null;
+        setLastSync(new Date().toLocaleTimeString("pt-BR", { timeZone: "America/Fortaleza" }));
         setData(next);
         setOffline(false);
         if (write) {
@@ -88,9 +96,14 @@ export default function PixJourney({ onPassword }: { onPassword: () => void }) {
             setError("Código incorreto. Confira os seis números com o passageiro.");
         }
       } catch (e) {
-        if (seq !== serial.current) return;
-        if (!write) setOffline(true);
-        else {
+        if (!job.current()) return;
+        const code = (e as { code?: string })?.code;
+        if (!write || !code || !/^[A-Z0-9]{5}$/.test(code)) {
+          setOffline(true);
+          uncertain = write;
+          if (write)
+            setError("A resposta não chegou. Confira a etapa da corrida antes de repetir a ação.");
+        } else {
           const message = (e as { message?: string })?.message;
           setError(
             message === "no driver"
@@ -103,30 +116,26 @@ export default function PixJourney({ onPassword }: { onPassword: () => void }) {
           );
         }
       } finally {
-        if (write) {
-          writing.current = false;
-          setBusy(false);
+        if (job.current()) {
+          job.finish();
+          if (write) setBusy(false);
+          if (uncertain) void sync();
         }
       }
     },
-    [],
+    [gate],
   );
   const enabled = !!data || offline;
   useEffect(() => {
     void sync();
-    if (!enabled) return;
-    const refresh = () => {
-      if (!document.hidden) void sync();
-    };
-    const timer = window.setInterval(() => void sync(), 5000);
-    document.addEventListener("visibilitychange", refresh);
-    window.addEventListener("focus", refresh);
-    return () => {
-      serial.current++;
-      clearInterval(timer);
-      document.removeEventListener("visibilitychange", refresh);
-      window.removeEventListener("focus", refresh);
-    };
+    return gate.clear;
+  }, [gate, sync]);
+  useEffect(() => {
+    if (enabled)
+      return watchJourney(
+        () => void sync(),
+        () => setOffline(true),
+      );
   }, [enabled, sync]);
   const trip = data?.trip;
   useEffect(() => {
@@ -154,14 +163,22 @@ export default function PixJourney({ onPassword }: { onPassword: () => void }) {
     <button
       className={secondary ? "secondary" : "primary"}
       disabled={busy || offline || (command === "start" && !/^\d{6}$/.test(pin))}
-      onClick={() =>
+      onClick={() => {
+        if (!confirmJourney(command)) return;
+        let target = trip?.id;
+        if (command === "request") {
+          if (!selected) return;
+          if (request.current?.code !== selected.code)
+            request.current = { code: selected.code, id: crypto.randomUUID(), previous: trip?.id };
+          target = request.current.id;
+        }
         void sync(
           command,
-          command === "request" ? crypto.randomUUID() : trip?.id,
+          target,
           command === "request" ? selected?.code : command === "online" ? zone : undefined,
           command === "start" ? pin : undefined,
-        )
-      }
+        );
+      }}
     >
       {label}
     </button>
@@ -183,6 +200,17 @@ export default function PixJourney({ onPassword }: { onPassword: () => void }) {
                   : "Fora de operação"}
             {data.payment && !data.until && <> · {payments[data.payment]}</>}
           </div>
+          {offline && (
+            <div className="trip-reconnect">
+              <p role="alert">
+                Conexão interrompida. Dados da última consulta às {lastSync} (Natal). Tentando
+                atualizar automaticamente.
+              </p>
+              <button className="secondary" disabled={busy} onClick={() => void sync()}>
+                Consultar situação agora
+              </button>
+            </div>
+          )}
           {!rider &&
             !active &&
             (data.until ? (
@@ -320,9 +348,7 @@ export default function PixJourney({ onPassword }: { onPassword: () => void }) {
             <p>O motorista de teste recusou. Você pode solicitar outra corrida.</p>
           )}
           {busy && <p role="status">Confirmando…</p>}
-          {(error || offline) && (
-            <p role="alert">{offline ? "Conexão interrompida. Tentando atualizar…" : error}</p>
-          )}
+          {error && !offline && <p role="alert">{error}</p>}
         </div>
       </section>
       {rider ? (

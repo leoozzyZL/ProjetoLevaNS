@@ -197,3 +197,13 @@
 
 .sandbox-location { display:grid; gap:12px; min-width:0; padding-top:20px; border-top:1px solid #bbd6ee; }
 .sandbox-location .leaflet-container { isolation:isolate; }
+
+.sandbox-trip .trip-reconnect {
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border-radius: 12px;
+  background: #fff4d9;
+  color: #613a05;
+}
+.sandbox-trip .trip-reconnect p { color: inherit; }

@@ -165,3 +165,11 @@ Ao abrir o mapa, o navegador consulta o OpenStreetMap e, para a rota do Sandbox,
 A distância restante usa a projeção da posição sobre a rota. A previsão em horário de Natal usa a fração restante do tempo estimado pelo roteador, sem trânsito ao vivo. A rota pode ser consultada de novo após 30 segundos se o motorista se afastou pelo menos 40 m da última origem consultada. Desvios acima de 160 m suspendem a previsão enquanto o mapa aguarda recálculo. Em até 80 m do ponto, a interface mostra a proximidade em linha reta. Com margem de erro acima de 100 m, a previsão fica indisponível. Sem posição recente por 30 segundos o mapa é retirado. A suavização não extrapola a última leitura e respeita a preferência de redução de movimento.
 
 Para validar, mantenha o GPS do motorista ativo somente no celular, com a tela visível. Confira atualizações na outra conta, alterne as etapas de embarque e verifique a troca para o destino. A ativação do GPS e a abertura do mapa são opcionais. Faça a interação com o veículo parado.
+
+### Recuperação de conexão durante a corrida
+
+O painel consulta a situação da corrida a cada cinco segundos enquanto a aba está visível. Se já existe uma consulta em andamento, o próximo ciclo aguarda. Um comando do usuário pode substituir uma consulta, e o painel não envia dois comandos simultâneos. O prazo de cada requisição é de 15 segundos. Ao retomar a aba ou recuperar a rede, o painel consulta o servidor sem reenviar comandos.
+
+Se faltar a resposta de um comando, a tela bloqueia as ações da corrida até consultar a situação atual. A última consulta é indicada no horário de Natal. Uma nova tentativa manual do mesmo pedido na mesma tela reutiliza o identificador enquanto o resultado estiver incerto. O identificador em memória não sobrevive ao recarregamento. Permanecem as validações de duplicidade no servidor.
+
+Para testar no Sandbox, interrompa a rede do navegador durante uma consulta, confirme o aviso e restabeleça a conexão. Confira a etapa nos dois dispositivos. Ao recusar, cancelar ou concluir, dispensar a confirmação deve preservar a corrida. Esses controles se aplicam ao painel da corrida. O GPS e as operações financeiras têm sincronização própria.
