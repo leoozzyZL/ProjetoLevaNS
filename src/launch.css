@@ -207,3 +207,18 @@
   color: #613a05;
 }
 .sandbox-trip .trip-reconnect p { color: inherit; }
+
+.ride-chat { border-top:1px solid #bbd6ee; min-width:0; }
+.ride-chat summary { padding:14px 0; cursor:pointer; color:#074e89; font-weight:700; }
+.ride-thread, .ride-thread form { display:grid; grid-template-columns:minmax(0,1fr); gap:12px; }
+.ride-thread select { width:100%; margin-top:8px; }
+.ride-thread [role="alert"] { color:#982c13; }
+.ride-messages { display:grid; gap:10px; max-height:min(42vh,340px); overflow:auto; overscroll-behavior:contain; }
+.ride-messages:empty { display:none; }
+.ride-messages > div { max-width:87%; padding:10px 14px; overflow-wrap:anywhere; }
+.ride-messages small { font-weight:700; display:block; margin-bottom:2px; }
+.ride-messages .mine { justify-self:end; background:#075ba7; color:white; border-radius:16px 16px 4px 16px; }
+.ride-messages .theirs { justify-self:start; background:#eaf4ff; color:#092f53; border-radius:16px 16px 16px 4px; }
+.ride-shortcuts { display:flex; gap:8px; flex-wrap:wrap; }
+.ride-shortcuts button { padding:8px 12px; border-radius:16px; color:#074e89; background:#edf6ff; font-size:.9rem; font-weight:600; }
+.ride-shortcuts button:hover { background:#d8ebff; }

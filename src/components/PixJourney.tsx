@@ -1,3 +1,4 @@
+import RideChat from "./RideChat";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import { journeyGate, watchJourney, confirmJourney } from "../lib/journeySync";
@@ -336,6 +337,10 @@ export default function PixJourney({ onPassword }: { onPassword: () => void }) {
             ) : (
               action("finish", "Concluir corrida")
             ))}
+          <RideChat
+            role={data.role}
+            ride={active && phase !== "requested" ? trip?.id : undefined}
+          />
           {trip && active && phase !== "requested" && (
             <LiveTracking key={trip.id} sandboxRide={trip.id} leg={trip} />
           )}

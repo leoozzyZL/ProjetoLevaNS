@@ -173,3 +173,13 @@ O painel consulta a situação da corrida a cada cinco segundos enquanto a aba e
 Se faltar a resposta de um comando, a tela bloqueia as ações da corrida até consultar a situação atual. A última consulta é indicada no horário de Natal. Uma nova tentativa manual do mesmo pedido na mesma tela reutiliza o identificador enquanto o resultado estiver incerto. O identificador em memória não sobrevive ao recarregamento. Permanecem as validações de duplicidade no servidor.
 
 Para testar no Sandbox, interrompa a rede do navegador durante uma consulta, confirme o aviso e restabeleça a conexão. Confira a etapa nos dois dispositivos. Ao recusar, cancelar ou concluir, dispensar a confirmação deve preservar a corrida. Esses controles se aplicam ao painel da corrida. O GPS e as operações financeiras têm sincronização própria.
+
+### Conversas entre passageiro e motorista no Sandbox
+
+Ao aceitar o pedido, os dois perfis recebem **Conversar com o motorista** ou **Conversar com o passageiro**. Uma frase rápida preenche o campo para revisão. Somente **Enviar mensagem** transmite o texto. O contador de não lidas é local à tela aberta e reinicia ao recarregar. A aba visível busca mensagens novas após a notificação do Supabase Realtime, ao recuperar conexão e a cada 15 segundos. Os horários seguem Natal.
+
+A conta autenticada só lê as mensagens das corridas em que participa. A função de envio identifica o perfil, confere a etapa sob bloqueio e rejeita repetições com conteúdo diferente para o mesmo identificador. O navegador não pode inserir, editar ou apagar diretamente. O envio termina com a conclusão ou cancelamento. O **Histórico de conversas** oferece as últimas 20 corridas encerradas com mensagens, em modo de leitura. Esse limite de exibição não apaga mensagens. Não há expurgo agendado. Definir a política de retenção antes do uso comercial.
+
+Limites do teste por corrida: 400 caracteres por mensagem, até 15 envios por participante por minuto e 200 mensagens ao todo. O texto com seis ou mais algarismos de 0 a 9 é recusado para reduzir o compartilhamento acidental de PIN ou telefone. O filtro não identifica todos os dados pessoais. Use apenas conteúdo fictício.
+
+Para testar, entre com as duas contas convidadas, solicite e aceite uma corrida. Envie uma frase rápida, responda na outra conta e confira o recebimento sem recarregar. Reabra a página, confira a conversa e, ao terminar a corrida de teste, confira o histórico nas duas contas. A validação isolada roda com `node --test server/pix-chat.test.mjs`.
