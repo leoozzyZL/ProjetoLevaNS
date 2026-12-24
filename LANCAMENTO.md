@@ -147,3 +147,11 @@ Aplique 20261226_pix_journey depois da carteira Pix. A prévia identifica o pape
 4. Aguarde o webhook e confira o extrato em Ganhos e repasses. Para UFRN → Midway, espere total de R$ 11,20 e crédito de R$ 9,89. O repasse integral é apenas um lançamento interno. O total de repasses exibido inclui ensaios anteriores.
 
 O pareamento usa uma carteira de teste disponível, sem geolocalização ou confirmação de presença. Os trajetos, distâncias e tempos são exemplos. Não habilitar em produção. Para repetir testes locais sem acessar o Asaas, execute node --test server/pix-journey.test.mjs.
+
+### Disponibilidade e GPS no Sandbox
+
+A partir de 20261227_pix_tracking, o motorista escolhe Lagoa Nova ou Tirol e toca em **Ficar disponível** antes da solicitação. A oferta consome a disponibilidade. Sem pedido, a janela termina após 15 minutos e pode ser encerrada manualmente. O servidor prefere a região de embarque e depois a janela mais antiga. A escolha é declarada pelo motorista, sem GPS prévio e sem estimar a distância real. Depois de uma recusa, só um novo pedido e uma nova disponibilidade permitem outra oferta à mesma conta.
+
+Para testar o mapa, use duas janelas visíveis ou dois dispositivos em contexto seguro. Aceite uma corrida e, se desejar, use **Compartilhar localização** na tela do motorista. Mesmo no Sandbox, o navegador solicita a posição real. Mantenha a janela visível. A coleta é interrompida ao ocultar a página. Na conta do passageiro, use **Ver motorista no mapa** após receber uma posição. Ao abrir o mapa, o OpenStreetMap recebe a região consultada e o IP. Os controles comerciais permanecem independentes.
+
+O teste usa apenas a última amostra, com precisão de até 200 m, consultas a cada cinco segundos e validade de exibição de 30 segundos. Uma interrupção sem rede pode deixar a última amostra armazenada sem exibição até o encerramento da corrida. Parar com conexão, cancelar ou concluir remove o ponto. A autorização de publicação dura no máximo duas horas. A simulação de banco usa coordenadas fictícias. Antes de um piloto externo, testar GPS físico, perda de sinal e permissões em dispositivos separados.

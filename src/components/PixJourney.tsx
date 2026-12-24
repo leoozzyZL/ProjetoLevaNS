@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
+import LiveTracking from "./LiveTracking";
 import DriverPix from "./DriverPix";
 import PassengerPix from "./PassengerPix";
 
@@ -32,6 +33,8 @@ type Route = {
   fee: number;
 };
 type Journey = {
+  zone: string | null;
+  until: string | null;
   role: "passenger" | "driver";
   routes: (Route & { code: string })[] | null;
   payment: keyof typeof payments | null;
@@ -51,6 +54,7 @@ const brl = (c: number) =>
 export default function PixJourney({ onPassword }: { onPassword: () => void }) {
   const [data, setData] = useState<Journey | null>(null);
   const [route, setRoute] = useState("");
+  const [zone, setZone] = useState("campus");
   const [pin, setPin] = useState("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -90,7 +94,7 @@ export default function PixJourney({ onPassword }: { onPassword: () => void }) {
           const message = (e as { message?: string })?.message;
           setError(
             message === "no driver"
-              ? "Nenhum motorista de teste disponível agora."
+              ? "Nenhum motorista disponível. Na conta de motorista, escolha a região e toque em “Ficar disponível”."
               : message === "checkout pending"
                 ? "Finalize o Pix anterior antes de pedir outra corrida."
                 : message?.includes("limit")
@@ -154,7 +158,7 @@ export default function PixJourney({ onPassword }: { onPassword: () => void }) {
         void sync(
           command,
           command === "request" ? crypto.randomUUID() : trip?.id,
-          command === "request" ? selected?.code : undefined,
+          command === "request" ? selected?.code : command === "online" ? zone : undefined,
           command === "start" ? pin : undefined,
         )
       }
@@ -170,9 +174,46 @@ export default function PixJourney({ onPassword }: { onPassword: () => void }) {
           <h2 id="journey-title">{rider ? "Minha viagem" : "Pedidos de corrida"}</h2>
           <p>Teste entre contas em Natal. Sem deslocamento ou dinheiro real.</p>
           <div className="trip-stage" role="status">
-            {phase ? stages[phase] : rider ? "Escolha um trajeto" : "Aguardando pedido de teste"}
-            {data.payment && <> · {payments[data.payment]}</>}
+            {!rider && data.until
+              ? "Aguardando pedido de teste"
+              : phase
+                ? stages[phase]
+                : rider
+                  ? "Escolha um trajeto"
+                  : "Fora de operação"}
+            {data.payment && !data.until && <> · {payments[data.payment]}</>}
           </div>
+          {!rider &&
+            !active &&
+            (data.until ? (
+              <>
+                <p>
+                  Disponível em {data.zone === "campus" ? "Lagoa Nova" : "Tirol"} até{" "}
+                  {new Date(data.until).toLocaleTimeString("pt-BR", {
+                    hour: "2-digit",
+                    minute: "2-digit",
+                    timeZone: "America/Fortaleza",
+                  })}{" "}
+                  (Natal).
+                </p>
+                {action("offline", "Ficar indisponível", true)}
+              </>
+            ) : (
+              <>
+                <label>
+                  Região de partida para o teste
+                  <select disabled={busy} value={zone} onChange={(e) => setZone(e.target.value)}>
+                    <option value="campus">Lagoa Nova · UFRN</option>
+                    <option value="praia">Tirol · Midway Mall</option>
+                  </select>
+                </label>
+                <p>
+                  Receba um pedido nos próximos 15 minutos. Priorizamos a região escolhida. O GPS
+                  fica desligado.
+                </p>
+                {action("online", "Ficar disponível")}
+              </>
+            ))}
           {choose && (
             <label>
               Trajeto de teste
@@ -189,7 +230,7 @@ export default function PixJourney({ onPassword }: { onPassword: () => void }) {
               </select>
             </label>
           )}
-          {info && (rider || active || phase === "completed") && (
+          {info && !data.until && (rider || active || phase === "completed") && (
             <div className="trip-summary">
               <p>
                 Partida
@@ -267,13 +308,16 @@ export default function PixJourney({ onPassword }: { onPassword: () => void }) {
             ) : (
               action("finish", "Concluir corrida")
             ))}
+          {trip && active && phase !== "requested" && (
+            <LiveTracking key={trip.id} sandboxRide={trip.id} />
+          )}
           {phase === "completed" && (
             <a href={rider ? "#pix-title" : "#wallet-title"}>
               {rider ? "Ver pagamento por Pix" : "Ver ganhos e repasses"}
             </a>
           )}
           {phase === "declined" && rider && (
-            <p>O único motorista de teste recusou. Você pode solicitar outra corrida.</p>
+            <p>O motorista de teste recusou. Você pode solicitar outra corrida.</p>
           )}
           {busy && <p role="status">Confirmando…</p>}
           {(error || offline) && (

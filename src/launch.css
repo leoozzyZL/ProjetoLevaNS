@@ -194,3 +194,6 @@
 .sandbox-trip .trip-summary strong { font-size:1.25rem; }
 .sandbox-trip input { display:block; width:100%; border:1px solid #647d99; border-radius:10px; padding:12px; margin-top:8px; }
 .sandbox-trip a { color:#035795; text-decoration:underline; font-weight:700; }
+
+.sandbox-location { display:grid; gap:12px; min-width:0; padding-top:20px; border-top:1px solid #bbd6ee; }
+.sandbox-location .leaflet-container { isolation:isolate; }

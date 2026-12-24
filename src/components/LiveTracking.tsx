@@ -5,7 +5,7 @@ import "leaflet/dist/leaflet.css";
 
 type Point = { lat: number; lng: number; accuracy: number; sampled: string };
 type Trip = { ride: string; driver: boolean; enabled: boolean; point: Point | null };
-type Share = { ride: string; id: string };
+type Share = { ride: string; id: string; rpc: "natal_tracking" | "natal_pix_tracking" };
 
 function PositionMap({ point }: { point: Point }) {
   const host = useRef<HTMLDivElement>(null);
@@ -56,7 +56,7 @@ function PositionMap({ point }: { point: Point }) {
 
 async function send(command: string, share: Share, fix?: GeolocationPosition) {
   if (!supabase) throw Error();
-  const { error } = await supabase.rpc("natal_tracking", {
+  const { error } = await supabase.rpc(share.rpc, {
     command,
     trip_id: share.ride,
     share_id: share.id,
@@ -70,7 +70,7 @@ async function send(command: string, share: Share, fix?: GeolocationPosition) {
   if (error) throw error;
 }
 
-function DriverShare({ ride }: { ride: string }) {
+function DriverShare({ ride, rpc }: { ride: string; rpc: Share["rpc"] }) {
   const [sharing, setSharing] = useState(false);
   const [message, setMessage] = useState("");
   useEffect(() => {
@@ -119,12 +119,12 @@ function DriverShare({ ride }: { ride: string }) {
     }
     void (async () => {
       try {
-        const { data, error } = await client.rpc("natal_tracking", {
+        const { data, error } = await client.rpc(rpc, {
           command: "start",
           trip_id: ride,
         });
         if (error || !data?.sharing) throw Error();
-        active = { ride, id: data.sharing };
+        active = { ride, id: data.sharing, rpc };
         if (disposed) {
           await send("stop", active);
           return;
@@ -141,17 +141,18 @@ function DriverShare({ ride }: { ride: string }) {
       stop();
       document.removeEventListener("visibilitychange", pause);
     };
-  }, [ride, sharing]);
+  }, [ride, sharing, rpc]);
   return (
     <>
       <p>
+        {rpc === "natal_pix_tracking" && <b>Mesmo no teste, o GPS usa sua localização real. </b>}
         Compartilhe sua posição com o passageiro desta corrida enquanto a tela estiver aberta. A
         última posição fica visível por até 30 segundos se a conexão cair.
       </p>
       <button
         className="primary"
         onClick={() => {
-          setMessage(sharing ? "Envio interrompido." : "Obtendo posição…");
+          setMessage(sharing ? "Envio interrompido neste dispositivo." : "Obtendo posição…");
           setSharing(!sharing);
         }}
       >
@@ -162,7 +163,8 @@ function DriverShare({ ride }: { ride: string }) {
   );
 }
 
-export default function LiveTracking() {
+export default function LiveTracking({ sandboxRide }: { sandboxRide?: string }) {
+  const rpc = sandboxRide ? "natal_pix_tracking" : "natal_tracking";
   const [trip, setTrip] = useState<Trip | null>(null);
   const [mapRide, setMapRide] = useState("");
   const [offline, setOffline] = useState(false);
@@ -179,7 +181,7 @@ export default function LiveTracking() {
       request = controller;
       try {
         const { data, error } = await client
-          .rpc("natal_tracking", { command: "status" })
+          .rpc(rpc, { command: "status", trip_id: sandboxRide })
           .abortSignal(controller.signal);
         if (disposed || controller.signal.aborted) return;
         if (error) throw error;
@@ -219,7 +221,7 @@ export default function LiveTracking() {
       window.clearTimeout(timer);
       window.clearTimeout(expiry);
     };
-  }, []);
+  }, [rpc, sandboxRide]);
   if (!trip)
     return offline ? (
       <p className="launch-info" role="alert">
@@ -227,12 +229,12 @@ export default function LiveTracking() {
       </p>
     ) : null;
   return (
-    <section className="launch-info review-panel">
+    <section className={sandboxRide ? "sandbox-location" : "launch-info review-panel"}>
       <h2>Localização da viagem</h2>
       {!trip.enabled ? (
         <p>Compartilhamento indisponível. Verificação do motorista pendente.</p>
       ) : trip.driver ? (
-        <DriverShare key={trip.ride} ride={trip.ride} />
+        <DriverShare key={trip.ride} ride={trip.ride} rpc={rpc} />
       ) : !trip.point ? (
         <p role="status">Sem posição recente do motorista.</p>
       ) : (
