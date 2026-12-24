@@ -1,6 +1,6 @@
 import {test} from 'node:test';import assert from 'node:assert/strict';import {readFile} from 'node:fs/promises';import ts from 'typescript';
 const compiled=ts.transpileModule(await readFile(new URL('./formValidation.ts',import.meta.url),'utf8'),{compilerOptions:{target:ts.ScriptTarget.ES2020,module:ts.ModuleKind.ESNext}}).outputText;
-const {offerValidation,couponValidation,normalizeCoupon,sessionError}=await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
+const {offerValidation,couponValidation,normalizeCoupon,sessionError,authLimitMessage}=await import(`data:text/javascript;base64,${Buffer.from(compiled).toString('base64')}`);
 const valid={business:'Negócio',title:'Oferta',benefit:'Revisão',conditions:'Agendamento',discount:10,expires:'2026-12-31'};
 test('offer cannot submit blank-only fields, expired dates or invalid discounts',()=>{
  for(const key of ['business','title','benefit','conditions'])assert.match(offerValidation({...valid,[key]:'   '},'2026-12-08'),/Preencha/);
@@ -16,4 +16,10 @@ test('coupon paste accepts whitespace and case but rejects incomplete codes and 
 test('expired and deleted sessions have actionable guidance without classifying ordinary errors as logout',()=>{
  for(const error of [{status:401},{code:'PGRST301'},{message:'Conta excluída ou sessão inválida.'},{code:'refresh_token_not_found'}])assert.match(sessionError(error),/entre novamente/);
  assert.equal(sessionError({message:'Cupom expirado.'}),'');assert.equal(sessionError(null),'');
+});
+test("email quotas are distinct from request limits",()=>{
+  assert.match(authLimitMessage({code:"over_email_send_rate_limit",status:429}),/compartilhado/);
+  assert.match(authLimitMessage(new Error("Email rate limit exceeded")),/compartilhado/);
+  assert.match(authLimitMessage({status:429}),/solicitações/);
+  assert.equal(authLimitMessage(new Error("network")),"");
 });

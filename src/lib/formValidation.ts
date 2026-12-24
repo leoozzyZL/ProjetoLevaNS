@@ -18,3 +18,14 @@ export function sessionError(error:unknown){
  if(e?.status===401||['PGRST301','PGRST302','PGRST303','session_not_found','refresh_token_not_found','refresh_token_already_used'].includes(e?.code??'')||/jwt expired|invalid jwt|conta excluída|sessão inválida/.test(message))return 'Sua sessão expirou ou a conta não está mais disponível. Volte à conta, saia e entre novamente para continuar.';
  return '';
 }
+
+export function authLimitMessage(error: unknown) {
+  const e = error as {code?:string; message?:string; status?:number} | null;
+  if (e?.code === "over_email_send_rate_limit" || /email rate limit/i.test(e?.message ?? "")) {
+    return "O serviço atingiu o limite de envio de e-mails. Esse limite é compartilhado entre contas. Tente novamente mais tarde.";
+  }
+  if (e?.status === 429 || e?.code === "over_request_rate_limit" || /rate limit/i.test(e?.message ?? "")) {
+    return "Aguarde um pouco antes de tentar novamente. O serviço limitou temporariamente as solicitações.";
+  }
+  return "";
+}

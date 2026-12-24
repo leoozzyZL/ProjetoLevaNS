@@ -1,4 +1,4 @@
-import {sessionError} from '../lib/formValidation';
+import {sessionError, authLimitMessage} from '../lib/formValidation';
 import { FormEvent, useEffect, useState, useId } from "react";
 import "./AuthExtras.css";
 import { useModal } from "../hooks/useModal";
@@ -147,9 +147,8 @@ function errorMessage(error: unknown) {
   if (normalized.includes("password should be at least")) {
     return "Use uma senha mais longa para proteger sua conta.";
   }
-  if (normalized.includes("rate limit")) {
-    return "Muitas tentativas em pouco tempo. Aguarde um pouco e tente novamente.";
-  }
+  const limit = authLimitMessage(error);
+  if (limit) return limit;
 
   if (normalized.includes("fetch") || normalized.includes("network")) return "Falha de conexão. Verifique sua internet e tente novamente.";
 
