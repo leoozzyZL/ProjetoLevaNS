@@ -1,5 +1,4 @@
-import DriverPix from "./components/DriverPix";
-import PassengerPix from "./components/PassengerPix";
+import PixJourney from "./components/PixJourney";
 import LiveTracking from "./components/LiveTracking";
 import { useEffect, useState } from "react";
 import type { User } from "@supabase/supabase-js";
@@ -243,10 +242,9 @@ export default function Launch() {
             </section>
           </div>
         </div>
-        {user?.email_confirmed_at && configured && (!user.user_metadata?.role || user.user_metadata.role === "Passageiro") && (
-          <PassengerPix key={user.id} onPassword={() => setMode("update-password")} />
+        {user?.email_confirmed_at && configured && (
+          <PixJourney key={user.id} onPassword={() => setMode("update-password")} />
         )}
-        {user?.email_confirmed_at && configured && <DriverPix key={user.id} onPassword={() => setMode("update-password")} />}
         {user?.email_confirmed_at && configured && <DriverReview key={user.id} enabled={enabled} />}
         {user?.email_confirmed_at && configured && <LiveTracking key={user.id} />}
         <section className="launch-info">

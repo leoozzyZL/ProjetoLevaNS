@@ -186,3 +186,11 @@
 .passenger-pix article h3 { font-weight: 750; font-size: 1.1rem; }
 .passenger-pix article > strong { font-size: 1.4rem; }
 .passenger-pix article > div { display:grid; gap:10px; }
+
+.launch .sandbox-trip { padding-bottom:0; }
+.sandbox-trip h2 { margin-bottom:0; }
+.sandbox-trip .trip-stage { background:#e5f4ff; color:#074e89; border-radius:12px; padding:14px; font-weight:700; }
+.sandbox-trip .trip-summary { display:grid; gap:12px; padding-left:16px; border-left:3px solid #2183c7; }
+.sandbox-trip .trip-summary strong { font-size:1.25rem; }
+.sandbox-trip input { display:block; width:100%; border:1px solid #647d99; border-radius:10px; padding:12px; margin-top:8px; }
+.sandbox-trip a { color:#035795; text-decoration:underline; font-weight:700; }

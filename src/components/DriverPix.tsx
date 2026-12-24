@@ -27,7 +27,13 @@ const titles = {
   payout: "Repasse simulado",
 };
 
-export default function DriverPix({ onPassword }: { onPassword: () => void }) {
+export default function DriverPix({
+  onPassword,
+  payment,
+}: {
+  onPassword: () => void;
+  payment: string | null;
+}) {
   const [wallet, setWallet] = useState<Wallet | null>(null);
   const [pending, setPending] = useState<Request | null>(null);
   const [busy, setBusy] = useState(false);
@@ -76,10 +82,13 @@ export default function DriverPix({ onPassword }: { onPassword: () => void }) {
   }, []);
   useEffect(() => {
     void sync();
-    return () => {
+  }, [sync, payment]);
+  useEffect(
+    () => () => {
       ticket.current++;
-    };
-  }, [sync]);
+    },
+    [],
+  );
   const visible = !!wallet;
   useEffect(() => {
     if (visible && !pending) return watchPixStatus(() => void sync());

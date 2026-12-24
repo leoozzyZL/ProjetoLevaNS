@@ -136,3 +136,14 @@ No Sandbox, cancelar exclui somente o Pix pendente, sem cancelar a corrida concl
 A migração 20261225_pix_wallet mantém a carteira separada do extrato comercial. Convites administrativos com driver=true em leva_private.pix_invitation vinculam a conta a uma carteira de teste, sem aprovar o motorista para operação. Somente novas faturas sandbox-v1 com motorista vinculado geram uma divisão. Os exemplos anteriores sem condutor continuam sem crédito. Os ganhos usam tarifa menos a comissão congelada. A taxa de serviço do passageiro fica fora do saldo.
 
 A RPC natal_pix_wallet valida a sessão e não aceita identificador de motorista. A confirmação do pagamento registra um crédito único. Durante a devolução o ganho fica retido. No estorno integral é lançado o inverso do crédito original. Um saldo devedor após repasse aparece como ajuste a compensar com ganhos futuros. A interface exibe os últimos 40 lançamentos. Cada pedido de repasse integral tem um identificador único e exige o saldo mostrado. Uma alteração no saldo invalida o pedido. O repasse é uma simulação contábil interna, sem envio para uma chave Pix, tarifa bancária, integração de transferência ou movimentação comercial.
+
+### Corrida entre contas convidadas no Sandbox
+
+Aplique 20261226_pix_journey depois da carteira Pix. A prévia identifica o papel pela associação no servidor a pix_sandbox ou pix_wallets. A RPC natal_pix_journey não recebe valores nem identificadores de outra conta. Os pedidos ficam em leva_private.pix_journeys e não alteram ride_gate, payment_gate, a aprovação de condutores nem o livro comercial.
+
+1. Abra as contas convidadas em abas separadas. Em Minha viagem, selecione um dos dois trajetos ilustrativos de Natal e solicite. A tarifa de teste é R$ 2/km mais R$ 1 de serviço e a comissão é 3% da tarifa, arredondada em centavos.
+2. Em Pedidos de corrida, aceite e registre a chegada. O PIN de seis dígitos aparece apenas ao passageiro. Cinco erros bloqueiam o embarque e exigem cancelamento. É possível cancelar antes da partida. Recusar encerra esta oferta sem reenviá-la ao mesmo motorista. Uma oferta sem resposta expira em dez minutos.
+3. Inicie com o PIN e conclua. A conclusão cria o checkout e a divisão na mesma transação. Gere o Pix no painel do passageiro e use Simular pagamento no Asaas. Nunca pague pelo banco. Um Pix em aberto desta jornada bloqueia novo pedido. Cancelar o Pix encerra a simulação sem creditar o motorista.
+4. Aguarde o webhook e confira o extrato em Ganhos e repasses. Para UFRN → Midway, espere total de R$ 11,20 e crédito de R$ 9,89. O repasse integral é apenas um lançamento interno. O total de repasses exibido inclui ensaios anteriores.
+
+O pareamento usa uma carteira de teste disponível, sem geolocalização ou confirmação de presença. Os trajetos, distâncias e tempos são exemplos. Não habilitar em produção. Para repetir testes locais sem acessar o Asaas, execute node --test server/pix-journey.test.mjs.
