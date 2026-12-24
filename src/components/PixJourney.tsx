@@ -309,7 +309,7 @@ export default function PixJourney({ onPassword }: { onPassword: () => void }) {
               action("finish", "Concluir corrida")
             ))}
           {trip && active && phase !== "requested" && (
-            <LiveTracking key={trip.id} sandboxRide={trip.id} />
+            <LiveTracking key={trip.id} sandboxRide={trip.id} leg={trip} />
           )}
           {phase === "completed" && (
             <a href={rider ? "#pix-title" : "#wallet-title"}>

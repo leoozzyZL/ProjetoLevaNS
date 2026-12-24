@@ -1,59 +1,11 @@
 import { locationProblem, positionProblem } from "../lib/locationFeedback";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
-import type { Map as MapInstance, CircleMarker } from "leaflet";
-import "leaflet/dist/leaflet.css";
+import TrackingMap from "./TrackingMap";
+import { currentStop, type Leg, type Point } from "../lib/liveRoute";
 
-type Point = { lat: number; lng: number; accuracy: number; sampled: string };
 type Trip = { ride: string; driver: boolean; enabled: boolean; point: Point | null };
 type Share = { ride: string; id: string; rpc: "natal_tracking" | "natal_pix_tracking" };
-
-function PositionMap({ point }: { point: Point }) {
-  const host = useRef<HTMLDivElement>(null);
-  const map = useRef<MapInstance | null>(null);
-  const marker = useRef<CircleMarker | null>(null);
-  const [failed, setFailed] = useState(false);
-  const latest = useRef(point);
-  useEffect(() => {
-    let disposed = false;
-    void import("leaflet")
-      .then((L) => {
-        if (disposed || !host.current) return;
-        const { lat, lng } = latest.current;
-        const view = L.map(host.current).setView([lat, lng], 16);
-        map.current = view;
-        L.tileLayer("https://tile.openstreetmap.org/{z}/{x}/{y}.png", {
-          attribution: '© <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>',
-          maxZoom: 19,
-        }).addTo(view);
-        marker.current = L.circleMarker([lat, lng], {
-          radius: 9,
-          color: "white",
-          fillColor: "#0666b8",
-          fillOpacity: 1,
-        }).addTo(view);
-      })
-      .catch(() => {
-        if (!disposed) setFailed(true);
-      });
-    return () => {
-      disposed = true;
-      map.current?.remove();
-      map.current = null;
-      marker.current = null;
-    };
-  }, []);
-  useEffect(() => {
-    latest.current = point;
-    marker.current?.setLatLng([point.lat, point.lng]);
-    map.current?.panTo([point.lat, point.lng], { animate: false });
-  }, [point]);
-  return failed ? (
-    <p>Mapa indisponível.</p>
-  ) : (
-    <div ref={host} aria-label="Posição do motorista" style={{ height: 285, borderRadius: 14 }} />
-  );
-}
 
 async function send(command: string, share: Share, fix?: GeolocationPosition) {
   if (!supabase) throw Error();
@@ -156,7 +108,12 @@ function DriverShare({ ride, rpc }: { ride: string; rpc: Share["rpc"] }) {
   return (
     <>
       <p>
-        {rpc === "natal_pix_tracking" && <b>Mesmo no teste, o GPS usa sua localização real. </b>}
+        {rpc === "natal_pix_tracking" && (
+          <b>
+            Mesmo no teste, o GPS usa sua localização real. Ao abrir a rota, você ou o passageiro
+            enviam a posição aproximada ao OSRM.{" "}
+          </b>
+        )}
         Compartilhe sua posição com o passageiro desta corrida enquanto a janela estiver visível.
         Ocultar a aba interrompe o envio. A última posição fica visível por até 30 segundos se a
         conexão cair.
@@ -175,7 +132,8 @@ function DriverShare({ ride, rpc }: { ride: string; rpc: Share["rpc"] }) {
   );
 }
 
-export default function LiveTracking({ sandboxRide }: { sandboxRide?: string }) {
+export default function LiveTracking({ sandboxRide, leg }: { sandboxRide?: string; leg?: Leg }) {
+  const stop = currentStop(leg);
   const rpc = sandboxRide ? "natal_pix_tracking" : "natal_tracking";
   const [trip, setTrip] = useState<Trip | null>(null);
   const [mapRide, setMapRide] = useState("");
@@ -245,24 +203,41 @@ export default function LiveTracking({ sandboxRide }: { sandboxRide?: string }) 
       <h2>Localização da viagem</h2>
       {!trip.enabled ? (
         <p>Compartilhamento indisponível. Verificação do motorista pendente.</p>
-      ) : trip.driver ? (
-        <DriverShare key={trip.ride} ride={trip.ride} rpc={rpc} />
-      ) : !trip.point ? (
-        <p role="status">Sem posição recente do motorista.</p>
       ) : (
         <>
-          <p>
-            Atualizada às {new Date(trip.point.sampled).toLocaleTimeString("pt-BR")} · precisão de{" "}
-            {Math.ceil(trip.point.accuracy)} m
-          </p>
-          {mapRide === trip.ride ? (
-            <PositionMap point={trip.point} />
+          {trip.driver && <DriverShare key={trip.ride} ride={trip.ride} rpc={rpc} />}
+          {!trip.point ? (
+            !trip.driver && <p role="status">Sem posição recente do motorista.</p>
           ) : (
             <>
-              <p>Ao abrir o mapa, o OpenStreetMap recebe a região consultada e seu endereço IP.</p>
-              <button className="primary" onClick={() => setMapRide(trip.ride)}>
-                Ver motorista no mapa
-              </button>
+              <p>
+                Atualizada às {new Date(trip.point.sampled).toLocaleTimeString("pt-BR")} · precisão
+                de {Math.ceil(trip.point.accuracy)} m
+              </p>
+              {mapRide === trip.ride ? (
+                <>
+                  <TrackingMap
+                    key={trip.ride + leg?.phase}
+                    point={trip.point}
+                    stop={stop}
+                    phase={leg?.phase}
+                  />
+                  <button className="secondary" onClick={() => setMapRide("")}>
+                    Fechar mapa
+                  </button>
+                </>
+              ) : (
+                <>
+                  <p>
+                    Ao abrir o mapa, o OpenStreetMap recebe a região consultada e seu endereço IP.{" "}
+                    {stop &&
+                      "Para traçar a rota, o OSRM recebe a posição aproximada do motorista, o ponto de chegada e o IP."}
+                  </p>
+                  <button className="primary" onClick={() => setMapRide(trip.ride)}>
+                    {trip.driver ? "Ver minha rota" : "Ver motorista no mapa"}
+                  </button>
+                </>
+              )}
             </>
           )}
         </>
