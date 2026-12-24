@@ -1,3 +1,4 @@
+import { locationProblem, positionProblem } from "../lib/locationFeedback";
 import { useEffect, useRef, useState } from "react";
 import { supabase } from "../lib/supabase";
 import type { Map as MapInstance, CircleMarker } from "leaflet";
@@ -96,7 +97,13 @@ function DriverShare({ ride, rpc }: { ride: string; rpc: Share["rpc"] }) {
     async function update() {
       if (disposed || !active) return;
       const share = active;
+      let problem = "";
       try {
+        if (!navigator.geolocation) {
+          problem =
+            "Localização indisponível neste navegador. Use um navegador com suporte a GPS em HTTPS ou localhost.";
+          throw Error();
+        }
         const fix = await new Promise<GeolocationPosition>((resolve, reject) =>
           navigator.geolocation.getCurrentPosition(resolve, reject, {
             enableHighAccuracy: true,
@@ -105,15 +112,19 @@ function DriverShare({ ride, rpc }: { ride: string; rpc: Share["rpc"] }) {
           }),
         );
         if (disposed) return;
+        problem = positionProblem(fix, Date.now());
+        if (problem) throw Error();
+        problem =
+          "A posição foi obtida, mas o servidor não confirmou o envio. Verifique a conexão e tente novamente.";
         await send("publish", share, fix);
         if (disposed) return;
         setMessage("Posição enviada às " + new Date().toLocaleTimeString("pt-BR"));
         timer = window.setTimeout(update, 5000);
-      } catch {
+      } catch (err) {
         if (!disposed) {
           stop();
           setSharing(false);
-          setMessage("Envio interrompido. Confira a conexão, a permissão e o sinal de GPS.");
+          setMessage(problem || locationProblem(err));
         }
       }
     }
@@ -146,8 +157,9 @@ function DriverShare({ ride, rpc }: { ride: string; rpc: Share["rpc"] }) {
     <>
       <p>
         {rpc === "natal_pix_tracking" && <b>Mesmo no teste, o GPS usa sua localização real. </b>}
-        Compartilhe sua posição com o passageiro desta corrida enquanto a tela estiver aberta. A
-        última posição fica visível por até 30 segundos se a conexão cair.
+        Compartilhe sua posição com o passageiro desta corrida enquanto a janela estiver visível.
+        Ocultar a aba interrompe o envio. A última posição fica visível por até 30 segundos se a
+        conexão cair.
       </p>
       <button
         className="primary"
