@@ -1,16 +1,9 @@
 import { useEffect, useRef, useState } from "react";
+import { chatDelivery, type Message } from "../lib/chatDelivery";
 import { supabase } from "../lib/supabase";
 
 type Role = "passenger" | "driver";
 type Archive = { id: string; origin: string; destination: string; created_at: string; role: Role };
-type Message = {
-  ride: string;
-  seq: number;
-  sender: Role;
-  nonce: string;
-  body: string;
-  sent_at: string;
-};
 const time = (date: string) =>
   new Date(date).toLocaleTimeString("pt-BR", {
     hour: "2-digit",
@@ -32,6 +25,8 @@ function Conversation({
   archive?: boolean;
 }) {
   const [messages, setMessages] = useState<Message[]>([]);
+  const [delivery] = useState(() => chatDelivery(ride, setMessages));
+  const refreshNow = useRef<() => void>(() => {});
   const [open, setOpen] = useState(archive);
   const [read, setRead] = useState(0);
   const [notice, setNotice] = useState("Carregando conversa…");
@@ -54,7 +49,8 @@ function Conversation({
     let alive = true,
       reading = false,
       again = false;
-    let cursor = 0;
+    let timer: number | undefined;
+    setLive(false);
     const controller = new AbortController();
     async function refresh() {
       if (!alive || document.hidden || !db) return;
@@ -68,20 +64,12 @@ function Conversation({
           .from("pix_chat")
           .select("ride,seq,sender,nonce,body,sent_at")
           .eq("ride", ride)
-          .gt("seq", cursor)
+          .gt("seq", delivery.cursor())
           .order("seq")
           .abortSignal(controller.signal);
         if (!alive) return;
         if (error) throw error;
-        const rows = data as Message[];
-        if (rows.length) {
-          cursor = rows[rows.length - 1].seq;
-          setMessages((previous) => {
-            const unique = new Map(previous.map((m) => [m.seq, m]));
-            for (const row of rows) unique.set(row.seq, row);
-            return [...unique.values()].sort((a, b) => a.seq - b.seq);
-          });
-        }
+        if (delivery.accept(data as Message[])) throw new Error("Incomplete history");
         setNotice("");
       } catch {
         if (alive) setNotice("Não foi possível atualizar a conversa.");
@@ -94,6 +82,12 @@ function Conversation({
       }
     }
     const resume = () => void refresh();
+    refreshNow.current = resume;
+    function schedule(connected: boolean) {
+      window.clearInterval(timer);
+      if (!archive) timer = window.setInterval(resume, connected ? 15000 : 3000);
+    }
+    schedule(false);
     const channel = archive
       ? null
       : db
@@ -101,32 +95,45 @@ function Conversation({
           .on(
             "postgres_changes",
             { event: "INSERT", schema: "public", table: "pix_chat", filter: "ride=eq." + ride },
-            resume,
+            ({ new: row }) => {
+              if (!alive) return;
+              if (delivery.accept([row])) resume();
+              else setNotice("");
+            },
           )
           .subscribe((status) => {
             if (!alive) return;
             setLive(status === "SUBSCRIBED");
+            schedule(status === "SUBSCRIBED");
             if (status === "SUBSCRIBED") resume();
           });
     resume();
-    const timer = archive ? undefined : window.setInterval(resume, 15000);
+    window.addEventListener("pageshow", resume);
     window.addEventListener("online", resume);
     document.addEventListener("visibilitychange", resume);
     return () => {
       alive = false;
+      refreshNow.current = () => {};
+      window.removeEventListener("pageshow", resume);
       controller.abort();
       window.clearInterval(timer);
       window.removeEventListener("online", resume);
       document.removeEventListener("visibilitychange", resume);
       if (channel) void db.removeChannel(channel);
     };
-  }, [ride, archive, retry]);
+  }, [ride, archive, retry, delivery]);
 
   useEffect(() => {
     if (!open || !last) return;
-    const box = list.current;
-    if (box) box.scrollTop = box.scrollHeight;
-    setRead(last.seq);
+    function visible() {
+      if (document.hidden || !last) return;
+      const box = list.current;
+      if (box) box.scrollTop = box.scrollHeight;
+      setRead(last.seq);
+    }
+    visible();
+    document.addEventListener("visibilitychange", visible);
+    return () => document.removeEventListener("visibilitychange", visible);
   }, [open, last?.seq]);
 
   async function send() {
@@ -143,10 +150,7 @@ function Conversation({
         ...attempt.current,
       });
       if (error) throw error;
-      const msg = data as Message;
-      setMessages((prev) =>
-        prev.some((m) => m.seq === msg.seq) ? prev : [...prev, msg].sort((a, b) => a.seq - b.seq),
-      );
+      if (delivery.accept([data as Message])) refreshNow.current();
       attempt.current = null;
       setDraft("");
     } catch (e) {
@@ -199,8 +203,8 @@ function Conversation({
       {!archive && (
         <>
           <small>
-            {live ? "Atualização em tempo real" : "Consulta automática a cada 15 segundos"} ·
-            Horário de Natal
+            {live ? "Atualização em tempo real" : "Consulta automática a cada 3 segundos"} · Horário
+            de Natal
           </small>
           <div className="ride-shortcuts" aria-label="Mensagens rápidas" role="group">
             {shortcuts[role].map((text) => (
